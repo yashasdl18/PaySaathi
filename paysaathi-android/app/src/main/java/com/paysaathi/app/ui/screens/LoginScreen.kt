@@ -63,9 +63,9 @@ fun LoginScreen(
     onBack: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
-    var mobile by remember(authState.registeredMobile, authState.registrationSuccessBanner) {
+    var mobile by remember(authState.prefilledMobileAfterRegister, authState.registrationSuccessBanner) {
         mutableStateOf(
-            if (authState.registrationSuccessBanner != null) authState.registeredMobile else ""
+            if (authState.registrationSuccessBanner != null) authState.prefilledMobileAfterRegister else ""
         )
     }
     var password by remember { mutableStateOf("") }
@@ -121,7 +121,7 @@ fun LoginScreen(
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = "Phase 1 Demo Authentication",
+                        text = "Local Demo Authentication",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -221,7 +221,8 @@ fun LoginScreen(
                     }
 
                     PaySathiPrimaryButton(
-                        text = "Login",
+                        text = if (authState.isLoading) "Verifying..." else "Login",
+                        enabled = !authState.isLoading,
                         onClick = { attemptLogin() },
                     )
                 }
@@ -233,7 +234,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Demo Account Hint: Mobile ${authState.registeredMobile} · Password ${authState.registeredDemoPassphrase}",
+                    text = "Local Demo Account: Mobile 9876543210 · Password PaySathi1 (Local device storage only — no OTP or server auth).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp),
@@ -257,11 +258,11 @@ fun LoginScreen(
     if (showForgotDialog) {
         AlertDialog(
             onDismissRequest = { showForgotDialog = false },
-            title = { Text("Demo Password Help", fontWeight = FontWeight.Bold) },
+            title = { Text("Local Demo Password Help", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Phase 1 uses local demo authentication without OTP or backend recovery. " +
-                        "You can log in with ${authState.registeredMobile} / ${authState.registeredDemoPassphrase} or register a new demo account."
+                    "PaySathi Phase 2 uses local demo authentication saved on this device without OTP or server recovery. " +
+                        "You can sign in with any account you registered on this phone, or use the preloaded demo account (9876543210 / PaySathi1)."
                 )
             },
             confirmButton = {

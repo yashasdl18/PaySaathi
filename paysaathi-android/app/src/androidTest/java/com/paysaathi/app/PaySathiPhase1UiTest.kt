@@ -5,8 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.ui.auth.AuthUiState
-import com.paysaathi.app.ui.auth.DemoUserProfile
 import com.paysaathi.app.ui.screens.LoginScreen
 import com.paysaathi.app.ui.screens.MainHomeShell
 import com.paysaathi.app.ui.screens.RegistrationScreen
@@ -69,7 +69,7 @@ class PaySathiPhase1UiTest {
         composeTestRule.setContent {
             PaySaathiTheme(darkTheme = false) {
                 RegistrationScreen(
-                    onRegisterSubmit = { _, _, _, _, _ -> false },
+                    onRegisterSubmit = { _, _, _, _, _ -> },
                     onNavigateToLogin = {},
                     onBack = {},
                 )
@@ -83,20 +83,22 @@ class PaySathiPhase1UiTest {
     }
 
     @Test
-    fun mainHomeShell_displaysDashboardAndSwitchesBottomTabs() {
-        var logoutClicked = false
-        val demoUser = DemoUserProfile(
+    fun mainHomeShell_displaysDashboardAndSwitchesBottomTabsAndConfirmsLogout() {
+        var logoutConfirmed = false
+        val demoUser = UserAccount(
+            id = 1L,
             fullName = "User",
             mobileNumber = "9876543210",
-            email = "user@paysathi.demo",
+            email = "demo.user@paysathi.local",
+            isDemoAccount = true,
         )
 
         composeTestRule.setContent {
             PaySaathiTheme(darkTheme = false) {
                 MainHomeShell(
                     user = demoUser,
-                    onEditProfile = { _, _ -> null },
-                    onLogout = { logoutClicked = true },
+                    onEditProfile = { _, _, onResult -> onResult(null) },
+                    onLogout = { logoutConfirmed = true },
                 )
             }
         }
@@ -116,6 +118,8 @@ class PaySathiPhase1UiTest {
         composeTestRule.onNodeWithText("Profile").performClick()
         composeTestRule.onNodeWithText("+91 9876543210").assertIsDisplayed()
         composeTestRule.onNodeWithText("Logout").performClick()
-        assertTrue(logoutClicked)
+        composeTestRule.onNodeWithText("Logout of PaySathi?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Confirm Logout").performClick()
+        assertTrue(logoutConfirmed)
     }
 }

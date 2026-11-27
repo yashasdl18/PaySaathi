@@ -49,15 +49,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.paysaathi.app.ui.auth.DemoUserProfile
+import com.paysaathi.app.domain.model.UserAccount
+import com.paysaathi.app.domain.validation.AuthValidator
 import com.paysaathi.app.ui.components.ComingNextUpdateDialog
 import com.paysaathi.app.ui.theme.AlertRed
+import com.paysaathi.app.ui.theme.AlertRedBg
 import com.paysaathi.app.ui.theme.NavyPrimary
+import com.paysaathi.app.ui.theme.SafeEmerald
+import com.paysaathi.app.ui.theme.SafeEmeraldBg
+import com.paysaathi.app.ui.theme.TealAccent
+import com.paysaathi.app.ui.theme.TealAccentContainer
 
 @Composable
 fun ProfileScreen(
-    user: DemoUserProfile,
-    onEditProfile: (fullName: String, email: String) -> String?,
+    user: UserAccount,
+    isSavingProfile: Boolean = false,
+    profileStatusMessage: String? = null,
+    profileError: String? = null,
+    onClearProfileMessages: () -> Unit = {},
+    onEditProfile: (fullName: String, email: String, onResult: (String?) -> Unit) -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -65,6 +75,7 @@ fun ProfileScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -77,6 +88,40 @@ fun ProfileScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
             )
+        }
+
+        if (profileStatusMessage != null) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = SafeEmeraldBg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = profileStatusMessage,
+                        color = SafeEmerald,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+        }
+
+        if (profileError != null) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = AlertRedBg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = profileError,
+                        color = AlertRed,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
         }
 
         // User Profile Card
@@ -118,9 +163,33 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = user.email,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (user.isDemoAccount) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = TealAccentContainer,
+                        ) {
+                            Text(
+                                text = "Local Demo Account",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TealAccent,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedButton(
-                        onClick = { showEditDialog = true },
+                        onClick = {
+                            onClearProfileMessages()
+                            showEditDialog = true
+                        },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     ) {
@@ -157,17 +226,17 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Rounded.Info,
                         title = "About PaySathi",
-                        subtitle = "Version 1.0.0 · Phase 1 Foundation",
+                        subtitle = "Version 1.0.0 · Phase 2 Local Persistence",
                         onClick = { showAboutDialog = true },
                     )
                 }
             }
         }
 
-        // Logout Button
+        // Logout Button (with confirmation dialog)
         item {
             Button(
-                onClick = onLogout,
+                onClick = { showLogoutDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 54.dp),
@@ -197,8 +266,37 @@ fun ProfileScreen(
         EditProfileDialog(
             initialName = user.fullName,
             initialEmail = user.email,
+            mobileNumber = user.mobileNumber,
+            isSaving = isSavingProfile,
             onSave = onEditProfile,
             onDismiss = { showEditDialog = false },
+        )
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text("Logout of PaySathi?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "You will be signed out of your current session on this device. Your saved account remains available when you log back in."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                    }
+                ) {
+                    Text("Confirm Logout", color = AlertRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text("Cancel", fontWeight = FontWeight.SemiBold)
+                }
+            },
         )
     }
 
@@ -208,7 +306,7 @@ fun ProfileScreen(
             title = { Text("Help & Support", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "PaySathi Phase 1 demonstrates our core navigation and demo authentication. " +
+                    "PaySathi Phase 2 stores your demo profile and encrypted session locally on your phone. " +
                         "For real cybercrime emergencies in India, dial 1930 or visit cybercrime.gov.in."
                 )
             },
@@ -227,7 +325,7 @@ fun ProfileScreen(
             text = {
                 Text(
                     "PaySathi — Your Digital Payments Safety Companion (v1.0.0).\n\n" +
-                        "Designed with senior-friendly clarity, high contrast, and safety-first workflows."
+                        "Local Demo Authentication & Persistence (Phase 2). Designed with senior-friendly clarity, high contrast, and safety-first workflows."
                 )
             },
             confirmButton = {
@@ -290,7 +388,9 @@ private fun ProfileMenuRow(
 private fun EditProfileDialog(
     initialName: String,
     initialEmail: String,
-    onSave: (String, String) -> String?,
+    mobileNumber: String,
+    isSaving: Boolean,
+    onSave: (String, String, (String?) -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf(initialName) }
@@ -298,8 +398,8 @@ private fun EditProfileDialog(
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Edit Profile (Demo)", fontWeight = FontWeight.Bold) },
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        title = { Text("Edit Profile", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (error != null) {
@@ -317,6 +417,7 @@ private fun EditProfileDialog(
                     },
                     label = { Text("Full Name") },
                     singleLine = true,
+                    enabled = !isSaving,
                 )
                 OutlinedTextField(
                     value = email,
@@ -326,25 +427,43 @@ private fun EditProfileDialog(
                     },
                     label = { Text("Email Address") },
                     singleLine = true,
+                    enabled = !isSaving,
+                )
+                OutlinedTextField(
+                    value = "+91 $mobileNumber",
+                    onValueChange = {},
+                    label = { Text("Mobile Number") },
+                    supportingText = { Text("Mobile number is read-only in Phase 2.") },
+                    singleLine = true,
+                    enabled = false,
+                    readOnly = true,
                 )
             }
         },
         confirmButton = {
             TextButton(
+                enabled = !isSaving,
                 onClick = {
-                    val err = onSave(name, email)
-                    if (err == null) {
-                        onDismiss()
+                    val localErr = AuthValidator.validateFullName(name)
+                        ?: AuthValidator.validateEmail(email)
+                    if (localErr != null) {
+                        error = localErr
                     } else {
-                        error = err
+                        onSave(name, email) { err ->
+                            if (err == null) {
+                                onDismiss()
+                            } else {
+                                error = err
+                            }
+                        }
                     }
                 }
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text(if (isSaving) "Saving..." else "Save", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(enabled = !isSaving, onClick = onDismiss) {
                 Text("Cancel")
             }
         },

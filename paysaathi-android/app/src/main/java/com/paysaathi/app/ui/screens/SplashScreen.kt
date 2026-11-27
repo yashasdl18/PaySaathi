@@ -16,7 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -36,16 +40,25 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun SplashScreen(
+    isInitializingSession: Boolean = false,
     onFinished: () -> Unit,
 ) {
     val scale = remember { Animatable(0.85f) }
     val alpha = remember { Animatable(0f) }
+    var minSplashCompleted by remember { mutableStateOf(false) }
+    val latestOnFinished by rememberUpdatedState(onFinished)
 
     LaunchedEffect(Unit) {
         alpha.animateTo(1f, animationSpec = tween(durationMillis = 550))
         scale.animateTo(1f, animationSpec = tween(durationMillis = 550))
-        delay(1200L)
-        onFinished()
+        delay(1000L)
+        minSplashCompleted = true
+    }
+
+    LaunchedEffect(minSplashCompleted, isInitializingSession) {
+        if (minSplashCompleted && !isInitializingSession) {
+            latestOnFinished()
+        }
     }
 
     Box(

@@ -1,142 +1,243 @@
 package com.paysaathi.app.ui.auth
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
-import com.paysaathi.app.domain.validation.AuthValidator
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.paysaathi.app.data.local.PaySathiDatabase
+import com.paysaathi.app.data.local.SessionDataStore
+import com.paysaathi.app.data.repository.AuthRepository
+import com.paysaathi.app.data.repository.UserRepository
+import com.paysaathi.app.domain.model.AuthResult
+import com.paysaathi.app.domain.model.UserAccount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-
-data class DemoUserProfile(
-    val fullName: String,
-    val mobileNumber: String,
-    val email: String,
-)
+import kotlinx.coroutines.launch
 
 data class AuthUiState(
-    val currentUser: DemoUserProfile? = null,
-    val registeredMobile: String = "9876543210",
-    val registeredName: String = "User",
-    val registeredEmail: String = "user@paysathi.demo",
-    // Demo-only password stored strictly in memory for Phase 1 UI flow
-    val registeredDemoPassphrase: String = "PaySathi1",
+    val isInitializingSession: Boolean = true,
+    val isLoading: Boolean = false,
+    val currentUser: UserAccount? = null,
+    val prefilledMobileAfterRegister: String = "",
     val registrationSuccessBanner: String? = null,
     val loginError: String? = null,
     val registerError: String? = null,
-)
+    val profileStatusMessage: String? = null,
+    val profileError: String? = null,
+) {
+    val isAuthenticated: Boolean
+        get() = currentUser != null
+}
 
-class AuthViewModel : ViewModel() {
+class AuthViewModel(
+    private val authRepository: AuthRepository,
+    private val userRepository: UserRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    init {
+        restoreSession()
+    }
+
+    fun restoreSession() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isInitializingSession = true) }
+            val restoredUser = authRepository.restoreSession()
+            _uiState.update {
+                it.copy(
+                    isInitializingSession = false,
+                    currentUser = restoredUser,
+                )
+            }
+        }
+    }
+
     fun clearLoginError() {
         _uiState.update { it.copy(loginError = null) }
+    }
+
+    fun clearRegisterError() {
+        _uiState.update { it.copy(registerError = null) }
+    }
+
+    fun clearProfileMessages() {
+        _uiState.update { it.copy(profileStatusMessage = null, profileError = null) }
     }
 
     fun clearRegistrationSuccessBanner() {
         _uiState.update { it.copy(registrationSuccessBanner = null) }
     }
 
-    fun loginDemo(mobileNumber: String, password: String): Boolean {
-        val mobileErr = AuthValidator.validateMobileNumber(mobileNumber)
-        if (mobileErr != null) {
-            _uiState.update { it.copy(loginError = mobileErr) }
-            return false
-        }
-        if (password.isBlank()) {
-            _uiState.update { it.copy(loginError = "Please enter your password.") }
-            return false
-        }
+    fun login(
+        mobileNumber: String,
+        password: String,
+        onSuccess: () -> Unit = {},
+    ) {
+        if (_uiState.value.isLoading) return
 
-        val state = _uiState.value
-        val trimmedMobile = mobileNumber.trim()
-        val matchesRegistered =
-            trimmedMobile == state.registeredMobile && password == state.registeredDemoPassphrase
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, loginError = null) }
+            when (val result = authRepository.login(mobileNumber, password)) {
+                is AuthResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            currentUser = result.data,
+                            loginError = null,
+                            registrationSuccessBanner = null,
+                            prefilledMobileAfterRegister = "",
+                            profileStatusMessage = null,
+                            profileError = null,
+                        )
+                    }
+                    onSuccess()
+                }
 
-        return if (matchesRegistered) {
-            _uiState.update {
-                it.copy(
-                    currentUser = DemoUserProfile(
-                        fullName = state.registeredName,
-                        mobileNumber = state.registeredMobile,
-                        email = state.registeredEmail,
-                    ),
-                    loginError = null,
-                    registrationSuccessBanner = null,
-                )
+                is AuthResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            loginError = result.message,
+                        )
+                    }
+                }
             }
-            true
-        } else {
-            _uiState.update {
-                it.copy(
-                    loginError = "Invalid demo credentials. Use your registered details or demo account 9876543210 / PaySathi1."
-                )
-            }
-            false
         }
     }
 
-    fun registerDemo(
+    fun register(
         fullName: String,
         mobileNumber: String,
         email: String,
         password: String,
         confirmPassword: String,
-    ): Boolean {
-        val nameErr = AuthValidator.validateFullName(fullName)
-        val mobileErr = AuthValidator.validateMobileNumber(mobileNumber)
-        val emailErr = AuthValidator.validateEmail(email)
-        val passErr = AuthValidator.validatePassword(password)
-        val confirmErr = AuthValidator.validateConfirmPassword(password, confirmPassword)
+        onSuccess: () -> Unit = {},
+    ) {
+        if (_uiState.value.isLoading) return
 
-        val firstError = nameErr ?: mobileErr ?: emailErr ?: passErr ?: confirmErr
-        if (firstError != null) {
-            _uiState.update { it.copy(registerError = firstError) }
-            return false
-        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, registerError = null) }
+            when (
+                val result = authRepository.register(
+                    fullName = fullName,
+                    mobileNumber = mobileNumber,
+                    email = email,
+                    password = password,
+                    confirmPassword = confirmPassword,
+                )
+            ) {
+                is AuthResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            registerError = null,
+                            loginError = null,
+                            prefilledMobileAfterRegister = result.data.mobileNumber,
+                            registrationSuccessBanner =
+                                "Registration successful! Please login with your registered mobile number.",
+                        )
+                    }
+                    onSuccess()
+                }
 
-        _uiState.update {
-            it.copy(
-                registeredName = fullName.trim(),
-                registeredMobile = mobileNumber.trim(),
-                registeredEmail = email.trim(),
-                registeredDemoPassphrase = password,
-                registerError = null,
-                loginError = null,
-                registrationSuccessBanner = "Demo registration successful! Please login with your mobile number.",
-            )
+                is AuthResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            registerError = result.message,
+                        )
+                    }
+                }
+            }
         }
-        return true
     }
 
-    fun updateProfileDemo(fullName: String, email: String): String? {
-        val nameErr = AuthValidator.validateFullName(fullName)
-        if (nameErr != null) return nameErr
-        val emailErr = AuthValidator.validateEmail(email)
-        if (emailErr != null) return emailErr
-
-        _uiState.update { state ->
-            val updatedUser = state.currentUser?.copy(
-                fullName = fullName.trim(),
-                email = email.trim(),
-            )
-            state.copy(
-                currentUser = updatedUser,
-                registeredName = fullName.trim(),
-                registeredEmail = email.trim(),
-            )
+    fun updateProfile(
+        fullName: String,
+        email: String,
+        onResult: (errorMessage: String?) -> Unit = {},
+    ) {
+        val activeUser = _uiState.value.currentUser
+        if (activeUser == null) {
+            val err = "Session expired. Please login again."
+            _uiState.update { it.copy(profileError = err) }
+            onResult(err)
+            return
         }
-        return null
+        if (_uiState.value.isLoading) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    profileError = null,
+                    profileStatusMessage = null,
+                )
+            }
+            when (val result = userRepository.updateProfile(activeUser.id, fullName, email)) {
+                is AuthResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            currentUser = result.data,
+                            profileStatusMessage = "Profile updated successfully.",
+                            profileError = null,
+                        )
+                    }
+                    onResult(null)
+                }
+
+                is AuthResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            profileError = result.message,
+                        )
+                    }
+                    onResult(result.message)
+                }
+            }
+        }
     }
 
-    fun logoutDemo() {
-        _uiState.update {
-            it.copy(
-                currentUser = null,
-                loginError = null,
-                registrationSuccessBanner = null,
-            )
+    fun logout(onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            authRepository.logout()
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    currentUser = null,
+                    loginError = null,
+                    registerError = null,
+                    registrationSuccessBanner = null,
+                    prefilledMobileAfterRegister = "",
+                    profileStatusMessage = null,
+                    profileError = null,
+                )
+            }
+            onComplete()
+        }
+    }
+
+    companion object {
+        fun provideFactory(context: Context): ViewModelProvider.Factory {
+            val appContext = context.applicationContext
+            return object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    val database = PaySathiDatabase.getInstance(appContext)
+                    val userDao = database.userDao()
+                    val sessionStorage = SessionDataStore(appContext)
+                    val authRepository = AuthRepository(userDao, sessionStorage)
+                    val userRepository = UserRepository(userDao)
+                    return AuthViewModel(authRepository, userRepository) as T
+                }
+            }
         }
     }
 }

@@ -1,9 +1,9 @@
 package com.paysaathi.app
 
+import com.paysaathi.app.data.security.PasswordHasher
 import com.paysaathi.app.domain.validation.AuthValidator
-import com.paysaathi.app.ui.auth.AuthViewModel
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,39 +54,16 @@ class AuthValidatorTest {
     }
 
     @Test
-    fun authViewModel_demoRegisterLoginEditLogoutLifecycle() {
-        val viewModel = AuthViewModel()
+    fun passwordHasher_usesUniqueRandomSaltAndConstantTimeVerify() {
+        val hash1 = PasswordHasher.hashPassword("PaySathi1")
+        val hash2 = PasswordHasher.hashPassword("PaySathi1")
 
-        // Default demo account login works
-        assertTrue(viewModel.loginDemo("9876543210", "PaySathi1"))
-        assertEquals("User", viewModel.uiState.value.currentUser?.fullName)
+        assertNotEquals("PaySathi1", hash1.hashBase64)
+        assertNotEquals(hash1.saltBase64, hash2.saltBase64)
+        assertNotEquals(hash1.hashBase64, hash2.hashBase64)
 
-        // Logout clears active user
-        viewModel.logoutDemo()
-        assertNull(viewModel.uiState.value.currentUser)
-
-        // Invalid password fails
-        assertFalse(viewModel.loginDemo("9876543210", "Wrong123"))
-        assertNotNull(viewModel.uiState.value.loginError)
-
-        // Register a new demo user
-        val registered = viewModel.registerDemo(
-            fullName = "Lakshmi Devi",
-            mobileNumber = "9123456789",
-            email = "lakshmi@example.com",
-            password = "SafeUser9",
-            confirmPassword = "SafeUser9",
-        )
-        assertTrue(registered)
-        assertNotNull(viewModel.uiState.value.registrationSuccessBanner)
-
-        // Login with newly registered demo user
-        assertTrue(viewModel.loginDemo("9123456789", "SafeUser9"))
-        assertEquals("Lakshmi Devi", viewModel.uiState.value.currentUser?.fullName)
-
-        // Update profile
-        val editError = viewModel.updateProfileDemo("Lakshmi Sharma", "lakshmi.s@example.com")
-        assertNull(editError)
-        assertEquals("Lakshmi Sharma", viewModel.uiState.value.currentUser?.fullName)
+        assertTrue(PasswordHasher.verifyPassword("PaySathi1", hash1.hashBase64, hash1.saltBase64))
+        assertFalse(PasswordHasher.verifyPassword("WrongPass1", hash1.hashBase64, hash1.saltBase64))
+        assertFalse(PasswordHasher.verifyPassword("PaySathi1", hash1.hashBase64, hash2.saltBase64))
     }
 }

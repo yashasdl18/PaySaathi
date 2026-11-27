@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -46,17 +47,22 @@ import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.validation.AuthValidator
 import com.paysaathi.app.ui.components.PaySathiPrimaryButton
 import com.paysaathi.app.ui.components.PaySathiTextField
+import com.paysaathi.app.ui.theme.AlertRed
+import com.paysaathi.app.ui.theme.AlertRedBg
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegistrationScreen(
+    isLoading: Boolean = false,
+    registerError: String? = null,
+    onClearError: () -> Unit = {},
     onRegisterSubmit: (
         fullName: String,
         mobileNumber: String,
         email: String,
         password: String,
         confirmPassword: String,
-    ) -> Boolean,
+    ) -> Unit,
     onNavigateToLogin: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -120,10 +126,25 @@ fun RegistrationScreen(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "Demo registration only — no OTP or real bank credentials required.",
+                    text = "Local demo account saved securely on this device — no OTP or bank credentials required.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            if (registerError != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = AlertRedBg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = registerError,
+                        color = AlertRed,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
             }
 
             Card(
@@ -140,6 +161,7 @@ fun RegistrationScreen(
                         onValueChange = {
                             fullName = it
                             nameError = null
+                            onClearError()
                         },
                         label = "Full Name",
                         leadingIcon = Icons.Rounded.Person,
@@ -158,6 +180,7 @@ fun RegistrationScreen(
                         onValueChange = { input ->
                             mobile = input.filter { it.isDigit() }.take(10)
                             mobileError = null
+                            onClearError()
                         },
                         label = "Mobile Number",
                         leadingIcon = Icons.Rounded.PhoneAndroid,
@@ -176,6 +199,7 @@ fun RegistrationScreen(
                         onValueChange = {
                             email = it
                             emailError = null
+                            onClearError()
                         },
                         label = "Email Address",
                         leadingIcon = Icons.Rounded.Email,
@@ -194,6 +218,7 @@ fun RegistrationScreen(
                         onValueChange = {
                             password = it
                             passwordError = null
+                            onClearError()
                         },
                         label = "Password",
                         leadingIcon = Icons.Rounded.Lock,
@@ -215,6 +240,7 @@ fun RegistrationScreen(
                         onValueChange = {
                             confirmPassword = it
                             confirmError = null
+                            onClearError()
                         },
                         label = "Confirm Password",
                         leadingIcon = Icons.Rounded.Lock,
@@ -237,7 +263,8 @@ fun RegistrationScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     PaySathiPrimaryButton(
-                        text = "Register",
+                        text = if (isLoading) "Creating Account..." else "Register",
+                        enabled = !isLoading,
                         onClick = { submitRegistration() },
                     )
                 }

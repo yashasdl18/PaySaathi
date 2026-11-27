@@ -22,7 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.paysaathi.app.ui.auth.DemoUserProfile
+import com.paysaathi.app.domain.model.UserAccount
 
 private enum class BottomTab(
     val route: String,
@@ -41,8 +41,12 @@ private enum class BottomTab(
  */
 @Composable
 fun MainHomeShell(
-    user: DemoUserProfile,
-    onEditProfile: (fullName: String, email: String) -> String?,
+    user: UserAccount,
+    isSavingProfile: Boolean = false,
+    profileStatusMessage: String? = null,
+    profileError: String? = null,
+    onClearProfileMessages: () -> Unit = {},
+    onEditProfile: (fullName: String, email: String, onResult: (String?) -> Unit) -> Unit,
     onLogout: () -> Unit,
 ) {
     val tabNavController = rememberNavController()
@@ -105,6 +109,10 @@ fun MainHomeShell(
             composable(BottomTab.PROFILE.route) {
                 ProfileScreen(
                     user = user,
+                    isSavingProfile = isSavingProfile,
+                    profileStatusMessage = profileStatusMessage,
+                    profileError = profileError,
+                    onClearProfileMessages = onClearProfileMessages,
                     onEditProfile = onEditProfile,
                     onLogout = onLogout,
                 )

@@ -19,7 +19,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            val authViewModel: AuthViewModel = viewModel()
+            val authViewModel: AuthViewModel = viewModel(
+                factory = AuthViewModel.provideFactory(applicationContext),
+            )
             val authState by authViewModel.uiState.collectAsStateWithLifecycle()
             val navController = rememberNavController()
 
@@ -30,11 +32,13 @@ class MainActivity : ComponentActivity() {
                 PaySaathiNavHost(
                     navController = navController,
                     authState = authState,
-                    onLoginSubmit = authViewModel::loginDemo,
-                    onRegisterSubmit = authViewModel::registerDemo,
+                    onLoginSubmit = authViewModel::login,
+                    onRegisterSubmit = authViewModel::register,
                     onClearLoginError = authViewModel::clearLoginError,
-                    onEditProfile = authViewModel::updateProfileDemo,
-                    onLogout = authViewModel::logoutDemo,
+                    onClearRegisterError = authViewModel::clearRegisterError,
+                    onClearProfileMessages = authViewModel::clearProfileMessages,
+                    onEditProfile = authViewModel::updateProfile,
+                    onLogout = authViewModel::logout,
                 )
             }
         }
