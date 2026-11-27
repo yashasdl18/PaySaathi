@@ -16,7 +16,11 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +32,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.paysaathi.app.domain.model.UserAccount
+import com.paysaathi.app.domain.upi.UpiPaymentDetails
+import com.paysaathi.app.ui.scanner.QrScannerScreen
+import com.paysaathi.app.ui.scanner.UpiPaymentPreviewScreen
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.NavyPrimaryContainer
 
@@ -42,9 +49,13 @@ private enum class BottomTab(
     PROFILE("tab_profile", "Profile", Icons.Rounded.Person),
 }
 
+private const val ROUTE_QR_SCANNER = "scanner_qr"
+private const val ROUTE_UPI_PREVIEW = "upi_payment_preview"
+
 /**
- * Hosts the 4-tab Material 3 Bottom Navigation (Home, Security, History, Profile) along with
- * dedicated Coming Soon placeholder screens, preserved tab state, and loop-free Back behavior.
+ * Hosts the 4-tab Material 3 Bottom Navigation (Home, Security, History, Profile),
+ * the real CameraX + ML Kit QR Scanner, the UPI Payment Preview screen,
+ * and dedicated Coming Soon placeholder screens.
  */
 @Composable
 fun MainHomeShell(
@@ -63,6 +74,9 @@ fun MainHomeShell(
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     } || currentDestination == null
 
+    // Ephemeral in-memory scanned details (Phase 4 strictly does NOT store scanned UPI details in Room)
+    var scannedPaymentDetails by remember { mutableStateOf<UpiPaymentDetails?>(null) }
+
     fun navigateToTab(tab: BottomTab) {
         tabNavController.navigate(tab.route) {
             popUpTo(tabNavController.graph.findStartDestination().id) {
@@ -70,6 +84,13 @@ fun MainHomeShell(
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    fun openQrScanner() {
+        scannedPaymentDetails = null
+        tabNavController.navigate(ROUTE_QR_SCANNER) {
+            launchSingleTop = true
         }
     }
 
@@ -132,11 +153,13 @@ fun MainHomeShell(
                     onNotificationsClick = { openPlaceholderFeature(PlaceholderFeature.NOTIFICATIONS) },
                     onViewSecurityCenter = { navigateToTab(BottomTab.SECURITY) },
                     onHistoryShortcutClick = { navigateToTab(BottomTab.HISTORY) },
+                    onOpenQrScanner = ::openQrScanner,
                     onOpenPlaceholderFeature = ::openPlaceholderFeature,
                 )
             }
             composable(BottomTab.SECURITY.route) {
                 SecurityCenterScreen(
+                    onOpenQrScanner = ::openQrScanner,
                     onOpenPlaceholderFeature = ::openPlaceholderFeature,
                 )
             }
@@ -154,6 +177,43 @@ fun MainHomeShell(
                     onEditProfile = onEditProfile,
                     onLogout = onLogout,
                 )
+            }
+
+            composable(ROUTE_QR_SCANNER) {
+                QrScannerScreen(
+                    onValidUpiScanned = { details ->
+                        scannedPaymentDetails = details
+                        tabNavController.navigate(ROUTE_UPI_PREVIEW) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onBack = { tabNavController.popBackStack() },
+                )
+            }
+
+            composable(ROUTE_UPI_PREVIEW) {
+                val details = scannedPaymentDetails
+                if (details == null) {
+                    LaunchedEffect(Unit) {
+                        tabNavController.popBackStack()
+                    }
+                } else {
+                    UpiPaymentPreviewScreen(
+                        details = details,
+                        onScanAgain = {
+                            scannedPaymentDetails = null
+                            tabNavController.popBackStack()
+                        },
+                        onBackToHome = {
+                            scannedPaymentDetails = null
+                            tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
+                        },
+                        onBack = {
+                            scannedPaymentDetails = null
+                            tabNavController.popBackStack()
+                        },
+                    )
+                }
             }
 
             PlaceholderFeature.entries.forEach { feature ->

@@ -244,13 +244,13 @@ fun SecurityProtectedCard(
             Spacer(modifier = Modifier.width(14.dp))
             Column {
                 Text(
-                    text = "Your account is protected",
+                    text = "Safety Guides Available",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = SafeEmerald,
                 )
                 Text(
-                    text = "Phase 1 Foundation Active · Demo Security Mode",
+                    text = "DEMO MODE · Manual safety checks & educational guidance",
                     style = MaterialTheme.typography.bodyMedium,
                     color = SafeEmerald.copy(alpha = 0.85f),
                 )
@@ -416,9 +416,9 @@ fun SecurityOverviewCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "PaySathi Security Status",
+                        text = "PaySathi Safety Center",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.82f),
+                        color = Color.White.copy(alpha = 0.85f),
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
@@ -432,7 +432,7 @@ fun SecurityOverviewCard(
                             modifier = Modifier.size(24.dp),
                         )
                         Text(
-                            text = "You're protected",
+                            text = "Safety Guides Available",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
@@ -441,14 +441,14 @@ fun SecurityOverviewCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = TealAccent.copy(alpha = 0.28f),
-                    border = BorderStroke(1.dp, Color(0xFF5EEAD4).copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, Color(0xFF5EEAD4).copy(alpha = 0.55f)),
                 ) {
                     Text(
-                        text = "Safety Active",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        text = "DEMO MODE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF99F6E4),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
@@ -456,9 +456,9 @@ fun SecurityOverviewCard(
             }
 
             Text(
-                text = "Safety guides, scam warning checklists, and upcoming payment protection tools are available right inside PaySathi.",
+                text = "Your safety tools and scam-awareness guides are available. Automatic transaction monitoring is not enabled.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.86f),
+                color = Color.White.copy(alpha = 0.88f),
             )
 
             Button(

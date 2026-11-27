@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CrisisAlert
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -56,6 +57,7 @@ import com.paysaathi.app.ui.theme.TealAccentContainer
 
 @Composable
 fun SecurityCenterScreen(
+    onOpenQrScanner: () -> Unit,
     onOpenPlaceholderFeature: (PlaceholderFeature) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -73,63 +75,93 @@ fun SecurityCenterScreen(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "Educational safety checklists, scam warning signs, and PaySathi tools",
+                    text = "Educational safety guidance, manual checks, and planned tools",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        // Security Status Card (honest educational framing)
+        // Honest Safety Center Status Card
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = SafeEmeraldBg),
                 border = BorderStroke(1.dp, SafeEmeraldBorder),
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = TealAccent,
-                        modifier = Modifier.size(50.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.VerifiedUser,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp),
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = TealAccent,
+                                modifier = Modifier.size(46.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.VerifiedUser,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "PaySathi Safety Center",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = SafeEmerald,
+                                )
+                                Text(
+                                    text = "Safety Guides Available",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = SafeEmerald,
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = NavyPrimary,
+                        ) {
+                            Text(
+                                text = "DEMO MODE",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             )
                         }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "PaySathi Security Status: Ready",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = SafeEmerald,
-                        )
-                        Text(
-                            text = "Your account session is protected locally. PaySathi provides safety guides and does not scan your phone or bank account.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SafeEmerald.copy(alpha = 0.9f),
-                        )
-                    }
+
+                    Text(
+                        text = "Your safety tools and scam-awareness guides are available. Automatic transaction monitoring, device scanning, and automated fraud detection are not enabled.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SafeEmerald.copy(alpha = 0.92f),
+                    )
                 }
             }
         }
 
-        // Safe Payment Checklist
+        // 1. Available Safety Guidance
         item {
             SectionHeader(
-                title = "Safe Payment Checklist",
-                subtitle = "Review these 4 steps before approving any UPI payment",
+                title = "Available Safety Guidance",
+                subtitle = "Educational checklists & tips available now",
             )
             Spacer(modifier = Modifier.height(10.dp))
             Card(
@@ -141,9 +173,14 @@ fun SecurityCenterScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Text(
+                        text = "Safe Payment Checklist",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
                     val checklistItems = listOf(
                         "You NEVER need to enter your UPI PIN or scan a QR code to receive money.",
-                        "Always verify the receiver's registered banking name before tapping Pay.",
+                        "Always verify the receiver's registered banking name independently before paying.",
                         "Hang up and verify directly if a caller pressures you to pay urgently.",
                         "Never share OTPs or install remote screen-sharing apps for customer support.",
                     )
@@ -170,13 +207,8 @@ fun SecurityCenterScreen(
             }
         }
 
-        // Security Tips
+        // Everyday Security Tips
         item {
-            SectionHeader(
-                title = "Everyday Security Tips",
-                subtitle = "Simple habits to keep your digital payments calm and safe",
-            )
-            Spacer(modifier = Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecurityInfoTipCard(
                     title = "Verify Official Helplines Yourself",
@@ -193,7 +225,7 @@ fun SecurityCenterScreen(
         item {
             SectionHeader(
                 title = "Common Scam Warning Signs",
-                subtitle = "Red flags to watch out for",
+                subtitle = "Educational red flags to watch out for",
             )
             Spacer(modifier = Modifier.height(10.dp))
             Card(
@@ -235,11 +267,29 @@ fun SecurityCenterScreen(
             }
         }
 
-        // Quick Access to Future Security Features
+        // 2. Manual Safety Checks
         item {
             SectionHeader(
-                title = "Upcoming Security Tools",
-                subtitle = "Preview tools planned for upcoming PaySathi phases",
+                title = "Manual Safety Checks",
+                subtitle = "Tools you run manually before making a payment",
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            FeatureShortcutTile(
+                title = "QR Scan & Safe UPI Preview",
+                subtitle = "Inspect a UPI QR code's payee ID, name, and amount locally before deciding. Scanning does not verify recipient trustworthiness.",
+                badgeText = "Manual Check",
+                icon = Icons.Rounded.QrCodeScanner,
+                iconTint = NavyPrimary,
+                iconBackground = NavyPrimaryContainer,
+                onClick = onOpenQrScanner,
+            )
+        }
+
+        // 3. Planned Features (Not Yet Implemented)
+        item {
+            SectionHeader(
+                title = "Planned Features (Not Yet Implemented)",
+                subtitle = "Preview tools scheduled for upcoming PaySathi phases",
             )
             Spacer(modifier = Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -249,8 +299,8 @@ fun SecurityCenterScreen(
                 ) {
                     FeatureShortcutTile(
                         title = "Pay Guard",
-                        subtitle = "Pre-payment safety check",
-                        badgeText = "Soon",
+                        subtitle = "Pre-payment pressure check",
+                        badgeText = "Planned",
                         icon = Icons.Rounded.Shield,
                         iconTint = TealAccent,
                         iconBackground = TealAccentContainer,
@@ -260,7 +310,7 @@ fun SecurityCenterScreen(
                     FeatureShortcutTile(
                         title = "AI Scam Detector",
                         subtitle = "Analyze SMS & links",
-                        badgeText = "Soon",
+                        badgeText = "Planned",
                         icon = Icons.Rounded.Psychology,
                         iconTint = NavyPrimary,
                         iconBackground = NavyPrimaryContainer,
@@ -271,7 +321,7 @@ fun SecurityCenterScreen(
                 FeatureShortcutTile(
                     title = "Scam Awareness",
                     subtitle = "Practice identifying common digital payment scams with safe examples",
-                    badgeText = "Soon",
+                    badgeText = "Planned",
                     icon = Icons.Rounded.School,
                     iconTint = NavyPrimary,
                     iconBackground = NavyPrimaryContainer,

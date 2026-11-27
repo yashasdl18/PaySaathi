@@ -46,9 +46,11 @@ class PaySathiPhase3DashboardNavTest {
             }
         }
 
-        // Greeting shows user's real name
+        // Greeting shows user's real name & honest Safety Center status
         composeTestRule.onNodeWithText("Ramesh Kumar!", substring = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("PaySathi Security Status").assertIsDisplayed()
+        composeTestRule.onNodeWithText("PaySathi Safety Center").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Safety Guides Available").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DEMO MODE").assertIsDisplayed()
 
         // Notification icon opens dedicated Notifications placeholder and returns cleanly
         composeTestRule.onNodeWithContentDescription("Notifications").performClick()
@@ -59,6 +61,10 @@ class PaySathiPhase3DashboardNavTest {
         // View Security Center button switches to Security tab
         composeTestRule.onNodeWithText("View Security Center").performClick()
         composeTestRule.onNodeWithText("Security Center").assertIsDisplayed()
+        composeTestRule.onNodeWithText("PaySathi Safety Center").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Safety Guides Available").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DEMO MODE").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Available Safety Guidance").assertIsDisplayed()
         composeTestRule.onNodeWithText("Safe Payment Checklist").assertIsDisplayed()
 
         // Return to Home tab and test feature shortcuts

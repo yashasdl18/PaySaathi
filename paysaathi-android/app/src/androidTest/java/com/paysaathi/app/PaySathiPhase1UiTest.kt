@@ -1,13 +1,16 @@
 package com.paysaathi.app
 
+import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.rule.GrantPermissionRule
 import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.ui.auth.AuthUiState
 import com.paysaathi.app.ui.screens.LoginScreen
@@ -23,6 +26,9 @@ class PaySathiPhase1UiTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @get:Rule
+    val cameraPermissionRule: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA)
 
     @Test
     fun welcomeScreen_displaysHeadlineAndTriggersActions() {
@@ -107,14 +113,16 @@ class PaySathiPhase1UiTest {
         }
 
         composeTestRule.onNodeWithText("User!", substring = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("PaySathi Security Status").assertIsDisplayed()
-        composeTestRule.onNodeWithText("You're protected").assertIsDisplayed()
+        composeTestRule.onNodeWithText("PaySathi Safety Center").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Safety Guides Available").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DEMO MODE").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("home_dashboard_list")
             .performScrollToNode(hasText("Scan & Pay"))
         composeTestRule.onNodeWithText("Scan & Pay").performClick()
-        composeTestRule.onNodeWithText("Coming Soon").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Go Back").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Scan UPI QR").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.onNodeWithText("User!", substring = true).assertIsDisplayed()
 
         composeTestRule.onNodeWithText("Security").performClick()
         composeTestRule.onNodeWithText("Security Center").assertIsDisplayed()

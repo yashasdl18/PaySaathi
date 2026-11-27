@@ -64,6 +64,7 @@ fun HomeDashboardScreen(
     onNotificationsClick: () -> Unit,
     onViewSecurityCenter: () -> Unit,
     onHistoryShortcutClick: () -> Unit,
+    onOpenQrScanner: () -> Unit,
     onOpenPlaceholderFeature: (PlaceholderFeature) -> Unit,
     modifier: Modifier = Modifier,
     currentHourOfDay: Int = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
@@ -142,7 +143,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Security Overview Card
+        // Safety Center Overview Card
         item {
             AnimatedVisibility(
                 visible = contentVisible,
@@ -158,7 +159,7 @@ fun HomeDashboardScreen(
         item {
             SectionHeader(
                 title = "Quick Actions",
-                subtitle = "Start a guided payment preview or check safety",
+                subtitle = "Scan a UPI QR to preview details or explore safety tools",
             )
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -174,7 +175,7 @@ fun HomeDashboardScreen(
                         containerColor = MaterialTheme.colorScheme.surface,
                         iconBackground = NavyPrimaryContainer,
                         iconTint = NavyPrimary,
-                        onClick = { onOpenPlaceholderFeature(PlaceholderFeature.SCAN_PAY) },
+                        onClick = onOpenQrScanner,
                         modifier = Modifier.weight(1f),
                     )
                     QuickActionTile(
@@ -221,7 +222,7 @@ fun HomeDashboardScreen(
         item {
             SectionHeader(
                 title = "Safety & Feature Shortcuts",
-                subtitle = "Explore upcoming PaySathi protection tools",
+                subtitle = "Check QR payments safely and explore upcoming tools",
             )
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -233,11 +234,11 @@ fun HomeDashboardScreen(
                     FeatureShortcutTile(
                         title = "QR Scan & Pay",
                         subtitle = "Check QR payees safely",
-                        badgeText = "Soon",
+                        badgeText = "Preview",
                         icon = Icons.Rounded.QrCodeScanner,
                         iconTint = NavyPrimary,
                         iconBackground = NavyPrimaryContainer,
-                        onClick = { onOpenPlaceholderFeature(PlaceholderFeature.SCAN_PAY) },
+                        onClick = onOpenQrScanner,
                         modifier = Modifier.weight(1f),
                     )
                     FeatureShortcutTile(
