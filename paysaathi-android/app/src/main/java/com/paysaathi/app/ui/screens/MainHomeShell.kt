@@ -25,16 +25,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.paysaathi.app.data.local.PaySathiDatabase
+import com.paysaathi.app.data.repository.TransactionRepository
 import com.paysaathi.app.domain.model.UserAccount
-import com.paysaathi.app.domain.upi.UpiPaymentDetails
+import com.paysaathi.app.ui.history.HistoryViewModel
+import com.paysaathi.app.ui.history.TransactionDetailsScreen
+import com.paysaathi.app.ui.payment.PaymentConfirmationScreen
+import com.paysaathi.app.ui.payment.PaymentProcessingScreen
+import com.paysaathi.app.ui.payment.PaymentResultScreen
+import com.paysaathi.app.ui.payment.PaymentViewModel
 import com.paysaathi.app.ui.scanner.QrScannerScreen
 import com.paysaathi.app.ui.scanner.UpiPaymentPreviewScreen
 import com.paysaathi.app.ui.theme.NavyPrimary
@@ -53,11 +65,18 @@ private enum class BottomTab(
 
 private const val ROUTE_QR_SCANNER = "scanner_qr"
 private const val ROUTE_UPI_PREVIEW = "upi_payment_preview"
+private const val ROUTE_PAYMENT_CONFIRMATION = "payment_confirmation"
+private const val ROUTE_PAYMENT_PROCESSING = "payment_processing"
+private const val ROUTE_PAYMENT_RESULT = "payment_result"
+private const val ROUTE_TRANSACTION_DETAILS_PATTERN = "transaction_details/{transactionId}"
+
+private fun transactionDetailsRoute(transactionId: String): String =
+    "transaction_details/$transactionId"
 
 /**
  * Hosts the 4-tab Material 3 Bottom Navigation (Home, Security, History, Profile),
- * the real CameraX + ML Kit QR Scanner, the UPI Payment Preview screen,
- * and dedicated Coming Soon placeholder screens.
+ * the real CameraX + ML Kit QR Scanner, the Phase 5 Simulated UPI Payment Flow,
+ * persisted Room Transaction History + Details, and Coming Soon placeholder screens.
  */
 @Composable
 fun MainHomeShell(
@@ -68,7 +87,38 @@ fun MainHomeShell(
     onClearProfileMessages: () -> Unit = {},
     onEditProfile: (fullName: String, email: String, onResult: (String?) -> Unit) -> Unit,
     onLogout: () -> Unit,
+    transactionRepository: TransactionRepository? = null,
+    simulationDelayMillis: Long = TransactionRepository.DEFAULT_SIMULATION_DELAY_MS,
 ) {
+    val appContext = LocalContext.current.applicationContext
+    val resolvedRepository = remember(transactionRepository, appContext) {
+        transactionRepository ?: TransactionRepository(
+            transactionDao = PaySathiDatabase.getInstance(appContext).simulatedTransactionDao(),
+        )
+    }
+
+    val paymentViewModel: PaymentViewModel = if (transactionRepository == null) {
+        viewModel(factory = PaymentViewModel.provideFactory(resolvedRepository))
+    } else {
+        remember(resolvedRepository, simulationDelayMillis) {
+            PaymentViewModel(
+                transactionRepository = resolvedRepository,
+                simulationDelayMillis = simulationDelayMillis,
+            )
+        }
+    }
+
+    val historyViewModel: HistoryViewModel = if (transactionRepository == null) {
+        viewModel(factory = HistoryViewModel.provideFactory(resolvedRepository))
+    } else {
+        remember(resolvedRepository) {
+            HistoryViewModel(transactionRepository = resolvedRepository)
+        }
+    }
+
+    val paymentUiState by paymentViewModel.uiState.collectAsStateWithLifecycle()
+    val historyUiState by historyViewModel.uiState.collectAsStateWithLifecycle()
+
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -77,20 +127,13 @@ fun MainHomeShell(
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     } || currentDestination == null
 
-    // Ephemeral in-memory scanned details (Phase 4 strictly does NOT store scanned UPI details in Room)
-    var scannedPaymentDetails by remember { mutableStateOf<UpiPaymentDetails?>(null) }
     var scannerResetTrigger by remember { mutableIntStateOf(0) }
     var previousRoute by remember { mutableStateOf<String?>(null) }
 
-    // Ensure returning from preview (including system Back) resets the scanner and clears stale details
+    // Ensure returning from preview (including system Back) resets the scanner cleanly
     LaunchedEffect(currentRoute) {
-        if (currentRoute == ROUTE_QR_SCANNER) {
-            scannedPaymentDetails = null
-            if (previousRoute == ROUTE_UPI_PREVIEW) {
-                scannerResetTrigger += 1
-            }
-        } else if (currentRoute != ROUTE_UPI_PREVIEW) {
-            scannedPaymentDetails = null
+        if (currentRoute == ROUTE_QR_SCANNER && previousRoute == ROUTE_UPI_PREVIEW) {
+            scannerResetTrigger += 1
         }
         previousRoute = currentRoute
     }
@@ -106,7 +149,7 @@ fun MainHomeShell(
     }
 
     fun openQrScanner() {
-        scannedPaymentDetails = null
+        paymentViewModel.resetFlow()
         scannerResetTrigger += 1
         tabNavController.navigate(ROUTE_QR_SCANNER) {
             launchSingleTop = true
@@ -116,6 +159,26 @@ fun MainHomeShell(
     fun returnToQrScanner() {
         scannerResetTrigger += 1
         tabNavController.popBackStack(ROUTE_QR_SCANNER, inclusive = false)
+    }
+
+    fun returnHomeAndClearPayment() {
+        paymentViewModel.resetFlow()
+        tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
+    }
+
+    fun openHistoryFromResult() {
+        paymentViewModel.resetFlow()
+        tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
+        navigateToTab(BottomTab.HISTORY)
+    }
+
+    fun makeAnotherPaymentFromResult() {
+        paymentViewModel.resetFlow()
+        scannerResetTrigger += 1
+        tabNavController.navigate(ROUTE_QR_SCANNER) {
+            popUpTo(BottomTab.HOME.route) { inclusive = false }
+            launchSingleTop = true
+        }
     }
 
     fun openPlaceholderFeature(feature: PlaceholderFeature) {
@@ -188,7 +251,18 @@ fun MainHomeShell(
                 )
             }
             composable(BottomTab.HISTORY.route) {
-                HistoryScreen()
+                HistoryScreen(
+                    uiState = historyUiState,
+                    onSearchQueryChange = historyViewModel::onSearchQueryChange,
+                    onStatusFilterChange = historyViewModel::onStatusFilterChange,
+                    onClearFilters = historyViewModel::clearFilters,
+                    onRefresh = historyViewModel::refresh,
+                    onTransactionClick = { txnId ->
+                        tabNavController.navigate(transactionDetailsRoute(txnId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
             }
             composable(BottomTab.PROFILE.route) {
                 ProfileScreen(
@@ -206,7 +280,7 @@ fun MainHomeShell(
             composable(ROUTE_QR_SCANNER) {
                 QrScannerScreen(
                     onValidUpiScanned = { details ->
-                        scannedPaymentDetails = details
+                        paymentViewModel.startFromScannedQr(details)
                         tabNavController.navigate(ROUTE_UPI_PREVIEW) {
                             launchSingleTop = true
                         }
@@ -220,21 +294,133 @@ fun MainHomeShell(
                 BackHandler {
                     returnToQrScanner()
                 }
-                val details = scannedPaymentDetails
-                if (details == null) {
+                val draft = paymentUiState.draft
+                if (draft == null) {
                     LaunchedEffect(Unit) {
                         returnToQrScanner()
                     }
                 } else {
                     UpiPaymentPreviewScreen(
-                        details = details,
-                        onScanAgain = ::returnToQrScanner,
-                        onBackToHome = {
-                            tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
+                        details = draft.qrDetails,
+                        hasFixedQrAmount = draft.hasFixedQrAmount,
+                        amountInput = draft.amountInput,
+                        amountError = draft.amountError,
+                        onAmountChange = paymentViewModel::onAmountInputChanged,
+                        onReviewAndPay = {
+                            if (paymentViewModel.proceedToConfirmation()) {
+                                tabNavController.navigate(ROUTE_PAYMENT_CONFIRMATION) {
+                                    launchSingleTop = true
+                                }
+                            }
                         },
+                        onScanAgain = ::returnToQrScanner,
+                        onBackToHome = ::returnHomeAndClearPayment,
                         onBack = ::returnToQrScanner,
                     )
                 }
+            }
+
+            composable(ROUTE_PAYMENT_CONFIRMATION) {
+                BackHandler(enabled = !paymentUiState.isProcessing) {
+                    paymentViewModel.cancelConfirmation()
+                    tabNavController.popBackStack()
+                }
+                val draft = paymentUiState.draft
+                if (draft == null) {
+                    LaunchedEffect(Unit) {
+                        tabNavController.popBackStack()
+                    }
+                } else {
+                    PaymentConfirmationScreen(
+                        draft = draft,
+                        isProcessing = paymentUiState.isProcessing,
+                        processingError = paymentUiState.processingError,
+                        onSimulateFailureChanged = paymentViewModel::setSimulateFailure,
+                        onConfirmPayment = {
+                            paymentViewModel.confirmPayment(
+                                onStartProcessing = {
+                                    tabNavController.navigate(ROUTE_PAYMENT_PROCESSING) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onCompleted = {
+                                    tabNavController.navigate(ROUTE_PAYMENT_RESULT) {
+                                        popUpTo(ROUTE_PAYMENT_PROCESSING) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                },
+                            )
+                        },
+                        onCancel = {
+                            paymentViewModel.cancelConfirmation()
+                            tabNavController.popBackStack()
+                        },
+                    )
+                }
+            }
+
+            composable(ROUTE_PAYMENT_PROCESSING) {
+                val draft = paymentUiState.draft
+                if (draft == null) {
+                    LaunchedEffect(Unit) {
+                        returnHomeAndClearPayment()
+                    }
+                } else {
+                    val recipientLabel = draft.qrDetails.payeeName?.takeIf { it.isNotBlank() }
+                        ?: draft.qrDetails.payeeUpiId
+                    PaymentProcessingScreen(
+                        recipientName = recipientLabel,
+                        recipientUpiId = draft.qrDetails.payeeUpiId,
+                        formattedAmount = draft.formattedAmountOrEmpty,
+                    )
+                }
+            }
+
+            composable(ROUTE_PAYMENT_RESULT) {
+                val transaction = paymentUiState.lastResultTransaction
+                if (transaction == null) {
+                    LaunchedEffect(Unit) {
+                        returnHomeAndClearPayment()
+                    }
+                } else {
+                    PaymentResultScreen(
+                        transaction = transaction,
+                        onGoToHome = ::returnHomeAndClearPayment,
+                        onViewHistory = ::openHistoryFromResult,
+                        onMakeAnotherPayment = ::makeAnotherPaymentFromResult,
+                        onRetry = {
+                            paymentViewModel.retryAfterFailure(
+                                onStartProcessing = {
+                                    tabNavController.navigate(ROUTE_PAYMENT_PROCESSING) {
+                                        popUpTo(ROUTE_PAYMENT_RESULT) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onCompleted = {
+                                    tabNavController.navigate(ROUTE_PAYMENT_RESULT) {
+                                        popUpTo(ROUTE_PAYMENT_PROCESSING) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+
+            composable(
+                route = ROUTE_TRANSACTION_DETAILS_PATTERN,
+                arguments = listOf(navArgument("transactionId") { type = NavType.StringType }),
+            ) { entry ->
+                val transactionId = entry.arguments?.getString("transactionId").orEmpty()
+                val transaction by historyViewModel
+                    .observeTransactionById(transactionId)
+                    .collectAsStateWithLifecycle(initialValue = null)
+
+                TransactionDetailsScreen(
+                    transaction = transaction,
+                    onBack = { tabNavController.popBackStack() },
+                )
             }
 
             PlaceholderFeature.entries.forEach { feature ->

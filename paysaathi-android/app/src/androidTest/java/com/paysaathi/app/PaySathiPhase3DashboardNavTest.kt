@@ -102,7 +102,7 @@ class PaySathiPhase3DashboardNavTest {
         composeTestRule.onNodeWithText("History").performClick()
         composeTestRule.onNodeWithText("Transaction History").assertIsDisplayed()
         composeTestRule.onNodeWithText("Search transactions or UPI IDs").performTextInput("test")
-        composeTestRule.onNodeWithText("Safety Checks").performClick()
+        composeTestRule.onNodeWithText("Simulated Success").performClick()
         composeTestRule.onNodeWithText("Your transactions will appear here.").assertIsDisplayed()
 
         // Profile tab shows persisted details and Settings opens dedicated placeholder

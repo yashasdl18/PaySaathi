@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
@@ -32,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,7 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.paysaathi.app.domain.payment.AmountValidationResult
+import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
 import com.paysaathi.app.ui.theme.CautionAmber
 import com.paysaathi.app.ui.theme.CautionAmberBg
@@ -59,7 +66,21 @@ fun UpiPaymentPreviewScreen(
     onBackToHome: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    hasFixedQrAmount: Boolean = details.amount != null,
+    amountInput: String = details.amount.orEmpty(),
+    amountError: String? = null,
+    onAmountChange: (String) -> Unit = {},
+    onReviewAndPay: () -> Unit = {},
 ) {
+    val fixedAmountFormatted = if (hasFixedQrAmount) {
+        when (val validated = PaymentAmountValidator.parseAndValidate(details.amount)) {
+            is AmountValidationResult.Valid -> validated.formattedInr
+            is AmountValidationResult.Invalid -> "${details.currency} ${details.amount.orEmpty()}"
+        }
+    } else {
+        null
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -165,7 +186,7 @@ fun UpiPaymentPreviewScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                                 Text(
-                                    text = "Parsed locally on device",
+                                    text = "Simulated local preview",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -177,7 +198,7 @@ fun UpiPaymentPreviewScreen(
                             color = TealAccentContainer,
                         ) {
                             Text(
-                                text = "PREVIEW ONLY",
+                                text = "DEMO MODE",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = TealAccent,
@@ -189,25 +210,65 @@ fun UpiPaymentPreviewScreen(
                     HorizontalDivider()
 
                     PreviewDetailRow(
-                        label = "Payee Name (from QR)",
+                        label = "Recipient Name (from QR)",
                         value = details.payeeName ?: "Not provided in QR",
                     )
 
                     PreviewDetailRow(
-                        label = "UPI ID",
+                        label = "Recipient UPI ID",
                         value = details.payeeUpiId,
                         emphasize = true,
                     )
 
-                    PreviewDetailRow(
-                        label = "Amount",
-                        value = if (details.amount != null) {
-                            "${details.currency} ${details.amount}"
-                        } else {
-                            "Amount not specified"
-                        },
-                        emphasize = details.amount != null,
-                    )
+                    if (fixedAmountFormatted != null) {
+                        PreviewDetailRow(
+                            label = "Amount (${details.currency})",
+                            value = fixedAmountFormatted,
+                            emphasize = true,
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Amount not specified in QR",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedTextField(
+                                value = amountInput,
+                                onValueChange = onAmountChange,
+                                label = { Text("Enter Amount (${details.currency})") },
+                                placeholder = { Text("0.00") },
+                                prefix = {
+                                    Text(
+                                        text = "₹ ",
+                                        fontWeight = FontWeight.Bold,
+                                        color = NavyPrimary,
+                                    )
+                                },
+                                isError = amountError != null,
+                                supportingText = {
+                                    if (amountError != null) {
+                                        Text(
+                                            text = amountError,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    } else {
+                                        Text("Enter an amount between ₹1 and ₹1,00,000.00")
+                                    }
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Done,
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { onReviewAndPay() },
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
 
                     PreviewDetailRow(
                         label = "Currency",
@@ -230,35 +291,35 @@ fun UpiPaymentPreviewScreen(
 
                     if (details.transactionRef != null) {
                         PreviewDetailRow(
-                            label = "Reference ID",
+                            label = "QR Transaction Reference",
                             value = details.transactionRef,
                         )
                     }
                 }
             }
 
-            // Disabled Future Payment Action (Phase 4 strictly does NOT execute payments)
+            // Primary Action: Review & Pay (Simulated Demo Flow)
             Button(
-                onClick = {},
-                enabled = false,
+                onClick = onReviewAndPay,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 54.dp),
+                    .defaultMinSize(minHeight = 56.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    containerColor = NavyPrimary,
+                    contentColor = Color.White,
                 ),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                Text(
+                    text = "Review & Pay",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Payment functionality coming in a future phase",
-                    fontWeight = FontWeight.Bold,
+                Icon(
+                    imageVector = Icons.Rounded.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
                 )
             }
 
@@ -288,18 +349,18 @@ fun UpiPaymentPreviewScreen(
                     )
                 }
 
-                Button(
+                OutlinedButton(
                     onClick = onBackToHome,
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 52.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NavyPrimary,
-                        contentColor = Color.White,
-                    ),
                 ) {
-                    Text("Back to Home", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Back to Home",
+                        fontWeight = FontWeight.Bold,
+                        color = NavyPrimary,
+                    )
                 }
             }
 

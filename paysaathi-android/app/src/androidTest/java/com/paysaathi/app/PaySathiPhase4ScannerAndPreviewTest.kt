@@ -150,7 +150,7 @@ class PaySathiPhase4ScannerAndPreviewTest {
         composeTestRule.onNodeWithText("UPI Payment Preview").assertIsDisplayed()
         composeTestRule.onNodeWithText("First Grocery").assertIsDisplayed()
         composeTestRule.onNodeWithText("first.shop@okaxis").assertIsDisplayed()
-        composeTestRule.onNodeWithText("INR 150.00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("₹150.00").assertIsDisplayed()
 
         // 2. Tap Scan Again -> Scanner resumes cleanly
         composeTestRule.onNodeWithText("Scan Again").performScrollTo().performClick()
@@ -164,7 +164,7 @@ class PaySathiPhase4ScannerAndPreviewTest {
         composeTestRule.onNodeWithText("UPI Payment Preview").assertIsDisplayed()
         composeTestRule.onNodeWithText("Second Medical").assertIsDisplayed()
         composeTestRule.onNodeWithText("second.medical@ybl").assertIsDisplayed()
-        composeTestRule.onNodeWithText("INR 320.50").assertIsDisplayed()
+        composeTestRule.onNodeWithText("₹320.50").assertIsDisplayed()
         composeTestRule.onNodeWithText("First Grocery").assertDoesNotExist()
 
         // 4. System Back navigation returns to Scanner without freezing it
@@ -180,7 +180,7 @@ class PaySathiPhase4ScannerAndPreviewTest {
         composeTestRule.onNodeWithText("UPI Payment Preview").assertIsDisplayed()
         composeTestRule.onNodeWithText("Third Books").assertIsDisplayed()
         composeTestRule.onNodeWithText("third.books@sbi").assertIsDisplayed()
-        composeTestRule.onNodeWithText("INR 95.00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("₹95.00").assertIsDisplayed()
     }
 
     @Test
@@ -313,13 +313,12 @@ class PaySathiPhase4ScannerAndPreviewTest {
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("Shanti Medical Store").assertIsDisplayed()
         composeTestRule.onNodeWithText("shantimed@okaxis").assertIsDisplayed()
-        composeTestRule.onNodeWithText("INR 450.00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("₹450.00").assertIsDisplayed()
         composeTestRule.onNodeWithText("Medicines").performScrollTo().assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("Payment functionality coming in a future phase")
+        composeTestRule.onNodeWithText("Review & Pay")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertIsNotEnabled()
 
         composeTestRule.onNodeWithText("Scan Again").performScrollTo().performClick()
         assertTrue(scanAgainClicked)
