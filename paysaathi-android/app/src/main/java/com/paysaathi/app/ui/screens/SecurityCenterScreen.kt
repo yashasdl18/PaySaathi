@@ -267,22 +267,79 @@ fun SecurityCenterScreen(
             }
         }
 
-        // 2. Manual Safety Checks
+        // 2. Manual Safety Checks & QR Safety Analyzer
         item {
             SectionHeader(
                 title = "Manual Safety Checks",
                 subtitle = "Tools you run manually before making a payment",
             )
             Spacer(modifier = Modifier.height(10.dp))
-            FeatureShortcutTile(
-                title = "QR Scan & Safe UPI Preview",
-                subtitle = "Inspect a UPI QR code's payee ID, name, and amount locally before deciding. Scanning does not verify recipient trustworthiness.",
-                badgeText = "Manual Check",
-                icon = Icons.Rounded.QrCodeScanner,
-                iconTint = NavyPrimary,
-                iconBackground = NavyPrimaryContainer,
-                onClick = onOpenQrScanner,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FeatureShortcutTile(
+                    title = "QR Scan & Safe UPI Preview",
+                    subtitle = "Inspect a UPI QR code's payee ID, name, and amount locally before deciding. Scanning does not verify recipient trustworthiness.",
+                    badgeText = "Manual Check",
+                    icon = Icons.Rounded.QrCodeScanner,
+                    iconTint = NavyPrimary,
+                    iconBackground = NavyPrimaryContainer,
+                    onClick = onOpenQrScanner,
+                )
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "QR Safety Analyzer",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = TealAccentContainer,
+                            ) {
+                                Text(
+                                    text = "Basic Offline Risk Analysis — DEMO",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TealAccent,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "• What it checks: Local rules inspect UPI ID format, impersonation-like names, demo amount thresholds (₹1–₹1,000 normal; above ₹10,000 caution; above ₹50,000 strong warning), suspicious note keywords (OTP, PIN, urgent, refund, block threats), and open-amount requests.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "• What indicators mean: Low Risk Indicators, Caution, and High Risk show whether offline warning signs were found—they are prompts to pause and verify, never proof of fraud or safety.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "• What it cannot detect: It cannot check bank account ownership, verify legitimate vs. mule IDs, monitor phone calls, or prevent real financial scams.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "• Why verification matters: Scanning a QR code only reads embedded text and never establishes trust. Always verify the recipient independently before paying.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
 
         // 3. Planned Features (Not Yet Implemented)

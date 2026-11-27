@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserEntity::class,
         SimulatedTransactionEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class PaySathiDatabase : RoomDatabase() {
@@ -56,6 +56,20 @@ abstract class PaySathiDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `simulated_transactions` ADD COLUMN `safetyRiskLevel` TEXT"
+                )
+                db.execSQL(
+                    "ALTER TABLE `simulated_transactions` ADD COLUMN `safetyRiskScore` INTEGER"
+                )
+                db.execSQL(
+                    "ALTER TABLE `simulated_transactions` ADD COLUMN `safetyWarningSummary` TEXT"
+                )
+            }
+        }
+
         @Volatile
         private var instance: PaySathiDatabase? = null
 
@@ -66,7 +80,7 @@ abstract class PaySathiDatabase : RoomDatabase() {
                     PaySathiDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

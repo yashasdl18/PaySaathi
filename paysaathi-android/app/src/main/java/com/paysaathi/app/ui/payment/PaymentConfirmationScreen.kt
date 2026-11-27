@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.paysaathi.app.domain.safety.QrRiskLevel
 import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.AlertRedBg
 import com.paysaathi.app.ui.theme.AlertRedBorder
@@ -50,7 +51,6 @@ import com.paysaathi.app.ui.theme.CautionAmberBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.NavyPrimaryContainer
 import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,6 +127,38 @@ fun PaymentConfirmationScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF78350F),
+                        )
+                    }
+                }
+            }
+
+            if (draft.safetyResult.riskLevel != QrRiskLevel.LOW_RISK_INDICATORS) {
+                val isHigh = draft.safetyResult.riskLevel == QrRiskLevel.HIGH_RISK
+                val warnBg = if (isHigh) AlertRedBg else CautionAmberBg
+                val warnBorder = if (isHigh) AlertRedBorder else CautionAmberBorder
+                val warnColor = if (isHigh) AlertRed else Color(0xFF78350F)
+
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = warnBg),
+                    border = BorderStroke(1.5.dp, warnBorder),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Safety Reminder: ${draft.safetyResult.riskLevel.displayLabel} (Score ${draft.safetyResult.riskScore}/100)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = warnColor,
+                        )
+                        Text(
+                            text = draft.safetyResult.recommendedAction,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = warnColor,
                         )
                     }
                 }

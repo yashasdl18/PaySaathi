@@ -313,6 +313,10 @@ fun MainHomeShell(
                                 }
                             }
                         },
+                        safetyResult = draft.safetyResult,
+                        highRiskAcknowledged = draft.highRiskAcknowledged,
+                        acknowledgmentError = draft.acknowledgmentError,
+                        onHighRiskAcknowledgedChange = paymentViewModel::setHighRiskAcknowledged,
                         onScanAgain = ::returnToQrScanner,
                         onBackToHome = ::returnHomeAndClearPayment,
                         onBack = ::returnToQrScanner,

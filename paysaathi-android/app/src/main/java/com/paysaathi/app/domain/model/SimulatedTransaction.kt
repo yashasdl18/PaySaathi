@@ -1,6 +1,7 @@
 package com.paysaathi.app.domain.model
 
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
+import com.paysaathi.app.domain.safety.QrRiskLevel
 
 enum class SimulatedTransactionStatus(val displayLabel: String) {
     SIMULATED_SUCCESS("SIMULATED SUCCESS"),
@@ -43,6 +44,9 @@ data class SimulatedTransaction(
     val paymentMethod: String = "DEMO",
     val isDemo: Boolean = true,
     val failureReason: String? = null,
+    val safetyRiskLevel: QrRiskLevel? = null,
+    val safetyRiskScore: Int? = null,
+    val safetyWarningSummary: String? = null,
 ) {
     val displayRecipientName: String
         get() = recipientName?.takeIf { it.isNotBlank() } ?: recipientUpiId
@@ -60,4 +64,7 @@ data class SimulatedPaymentRequest(
     val merchantCode: String? = null,
     val qrTransactionRef: String? = null,
     val simulateFailure: Boolean = false,
+    val safetyRiskLevel: QrRiskLevel? = null,
+    val safetyRiskScore: Int? = null,
+    val safetyWarningSummary: String? = null,
 )

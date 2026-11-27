@@ -9,6 +9,9 @@ import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.payment.AmountValidationResult
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
+import com.paysaathi.app.domain.safety.QrRiskLevel
+import com.paysaathi.app.domain.safety.QrSafetyAnalyzer
+import com.paysaathi.app.domain.safety.QrSafetyResult
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +35,9 @@ data class PaymentDraft(
     val amountError: String? = null,
     val validatedAmountPaise: Long? = null,
     val simulateFailure: Boolean = false,
+    val safetyResult: QrSafetyResult = QrSafetyAnalyzer.analyze(qrDetails, validatedAmountPaise),
+    val highRiskAcknowledged: Boolean = false,
+    val acknowledgmentError: String? = null,
 ) {
     val formattedAmountOrEmpty: String
         get() = validatedAmountPaise?.let { PaymentAmountValidator.formatInr(it) }.orEmpty()
@@ -62,14 +68,22 @@ class PaymentViewModel(
 
         val qrValidation = details.amount?.let { PaymentAmountValidator.parseAndValidate(it) }
         val validQrAmount = qrValidation as? AmountValidationResult.Valid
+        val initialAmountPaise = validQrAmount?.amountPaise
+        val initialSafety = QrSafetyAnalyzer.analyze(
+            details = details,
+            enteredAmountPaise = initialAmountPaise,
+        )
 
         val draft = PaymentDraft(
             qrDetails = details,
             hasFixedQrAmount = validQrAmount != null,
             amountInput = validQrAmount?.decimalString.orEmpty(),
             amountError = null,
-            validatedAmountPaise = validQrAmount?.amountPaise,
+            validatedAmountPaise = initialAmountPaise,
             simulateFailure = false,
+            safetyResult = initialSafety,
+            highRiskAcknowledged = false,
+            acknowledgmentError = null,
         )
 
         _uiState.value = PaymentFlowUiState(
@@ -85,10 +99,36 @@ class PaymentViewModel(
             val currentDraft = state.draft ?: return@update state
             if (currentDraft.hasFixedQrAmount) return@update state
 
+            val parsedAmount = (PaymentAmountValidator.parseAndValidate(rawAmount) as? AmountValidationResult.Valid)
+                ?.amountPaise
+            val updatedSafety = QrSafetyAnalyzer.analyze(
+                details = currentDraft.qrDetails,
+                enteredAmountPaise = parsedAmount,
+            )
+
             state.copy(
                 draft = currentDraft.copy(
                     amountInput = rawAmount,
                     amountError = null,
+                    safetyResult = updatedSafety,
+                    highRiskAcknowledged = if (updatedSafety.riskLevel == QrRiskLevel.HIGH_RISK) {
+                        currentDraft.highRiskAcknowledged
+                    } else {
+                        false
+                    },
+                    acknowledgmentError = null,
+                ),
+            )
+        }
+    }
+
+    fun setHighRiskAcknowledged(acknowledged: Boolean) {
+        _uiState.update { state ->
+            val currentDraft = state.draft ?: return@update state
+            state.copy(
+                draft = currentDraft.copy(
+                    highRiskAcknowledged = acknowledged,
+                    acknowledgmentError = null,
                 ),
             )
         }
@@ -96,14 +136,31 @@ class PaymentViewModel(
 
     fun proceedToConfirmation(): Boolean {
         val currentDraft = _uiState.value.draft ?: return false
-        val rawToValidate = if (currentDraft.hasFixedQrAmount) {
-            currentDraft.amountInput
-        } else {
-            currentDraft.amountInput
-        }
 
-        return when (val result = PaymentAmountValidator.parseAndValidate(rawToValidate)) {
+        return when (val result = PaymentAmountValidator.parseAndValidate(currentDraft.amountInput)) {
             is AmountValidationResult.Valid -> {
+                val evaluatedSafety = QrSafetyAnalyzer.analyze(
+                    details = currentDraft.qrDetails,
+                    enteredAmountPaise = result.amountPaise,
+                )
+
+                if (evaluatedSafety.riskLevel == QrRiskLevel.HIGH_RISK && !currentDraft.highRiskAcknowledged) {
+                    _uiState.update { state ->
+                        val draft = state.draft ?: return@update state
+                        state.copy(
+                            draft = draft.copy(
+                                amountInput = result.decimalString,
+                                amountError = null,
+                                validatedAmountPaise = result.amountPaise,
+                                safetyResult = evaluatedSafety,
+                                acknowledgmentError =
+                                    "Please confirm that you understand the high-risk warnings before continuing.",
+                            ),
+                        )
+                    }
+                    return false
+                }
+
                 _uiState.update { state ->
                     val draft = state.draft ?: return@update state
                     state.copy(
@@ -112,6 +169,8 @@ class PaymentViewModel(
                             amountInput = result.decimalString,
                             amountError = null,
                             validatedAmountPaise = result.amountPaise,
+                            safetyResult = evaluatedSafety,
+                            acknowledgmentError = null,
                         ),
                         processingError = null,
                     )
@@ -191,6 +250,9 @@ class PaymentViewModel(
                     merchantCode = currentDraft.qrDetails.merchantCode,
                     qrTransactionRef = currentDraft.qrDetails.transactionRef,
                     simulateFailure = currentDraft.simulateFailure,
+                    safetyRiskLevel = currentDraft.safetyResult.riskLevel,
+                    safetyRiskScore = currentDraft.safetyResult.riskScore,
+                    safetyWarningSummary = currentDraft.safetyResult.warningSummary,
                 )
 
                 val transaction = transactionRepository.simulateAndRecordPayment(

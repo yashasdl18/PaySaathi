@@ -229,6 +229,54 @@ fun TransactionDetailsScreen(
                 }
             }
 
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Safety Analysis at Time of Demo Transaction",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    HorizontalDivider()
+
+                    if (transaction.safetyRiskLevel != null) {
+                        DetailFieldRow(
+                            label = "Risk Classification",
+                            value = transaction.safetyRiskLevel.displayLabel,
+                        )
+                        DetailFieldRow(
+                            label = "Offline Risk Score",
+                            value = "${transaction.safetyRiskScore ?: 0} / 100",
+                        )
+                        DetailFieldRow(
+                            label = "Warning Summary",
+                            value = transaction.safetyWarningSummary
+                                ?: "No suspicious indicators flagged by basic offline checks.",
+                        )
+                    } else {
+                        Text(
+                            text = "Offline QR safety score was not recorded for this earlier demo transaction.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Text(
+                        text = "Recorded from basic offline checks during demo simulation only. This is not a bank fraud assessment.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             Text(
                 text = "This is a locally stored simulation record only. No bank settlement or real money transfer took place.",
                 style = MaterialTheme.typography.bodyMedium,

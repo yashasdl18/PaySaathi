@@ -1,6 +1,7 @@
 package com.paysaathi.app.ui.scanner
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +23,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,12 +53,23 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.payment.AmountValidationResult
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
+import com.paysaathi.app.domain.safety.QrRiskLevel
+import com.paysaathi.app.domain.safety.QrSafetyAnalyzer
+import com.paysaathi.app.domain.safety.QrSafetyResult
+import com.paysaathi.app.domain.safety.QrSafetyWarning
+import com.paysaathi.app.domain.safety.WarningSeverity
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
+import com.paysaathi.app.ui.theme.AlertRed
+import com.paysaathi.app.ui.theme.AlertRedBg
+import com.paysaathi.app.ui.theme.AlertRedBorder
 import com.paysaathi.app.ui.theme.CautionAmber
 import com.paysaathi.app.ui.theme.CautionAmberBg
 import com.paysaathi.app.ui.theme.CautionAmberBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.NavyPrimaryContainer
+import com.paysaathi.app.ui.theme.SafeEmerald
+import com.paysaathi.app.ui.theme.SafeEmeraldBg
+import com.paysaathi.app.ui.theme.SafeEmeraldBorder
 import com.paysaathi.app.ui.theme.TealAccent
 import com.paysaathi.app.ui.theme.TealAccentContainer
 
@@ -71,6 +86,10 @@ fun UpiPaymentPreviewScreen(
     amountError: String? = null,
     onAmountChange: (String) -> Unit = {},
     onReviewAndPay: () -> Unit = {},
+    safetyResult: QrSafetyResult = QrSafetyAnalyzer.analyze(details),
+    highRiskAcknowledged: Boolean = false,
+    acknowledgmentError: String? = null,
+    onHighRiskAcknowledgedChange: (Boolean) -> Unit = {},
 ) {
     val fixedAmountFormatted = if (hasFixedQrAmount) {
         when (val validated = PaymentAmountValidator.parseAndValidate(details.amount)) {
@@ -298,9 +317,71 @@ fun UpiPaymentPreviewScreen(
                 }
             }
 
+            // Phase 6: PaySathi QR Safety Check Section
+            QrSafetyCheckCard(safetyResult = safetyResult)
+
+            // High-Risk explicit acknowledgment gate (Phase 6 decision flow)
+            if (safetyResult.riskLevel == QrRiskLevel.HIGH_RISK) {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = AlertRedBg),
+                    border = BorderStroke(1.5.dp, AlertRedBorder),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "High-Risk Warning Acknowledgment Required",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = AlertRed,
+                        )
+                        Text(
+                            text = "Multiple strong warning signs were detected. Only continue this demo simulation after verifying the recipient independently.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF7F1D1D),
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { onHighRiskAcknowledgedChange(!highRiskAcknowledged) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = highRiskAcknowledged,
+                                onCheckedChange = onHighRiskAcknowledgedChange,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "I understand these warnings and want to continue with this demo payment.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF7F1D1D),
+                            )
+                        }
+
+                        if (acknowledgmentError != null) {
+                            Text(
+                                text = acknowledgmentError,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = AlertRed,
+                            )
+                        }
+                    }
+                }
+            }
+
             // Primary Action: Review & Pay (Simulated Demo Flow)
             Button(
                 onClick = onReviewAndPay,
+                enabled = safetyResult.riskLevel != QrRiskLevel.HIGH_RISK || highRiskAcknowledged,
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 56.dp),
@@ -321,6 +402,23 @@ fun UpiPaymentPreviewScreen(
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
+            }
+
+            if (safetyResult.riskLevel != QrRiskLevel.LOW_RISK_INDICATORS) {
+                OutlinedButton(
+                    onClick = onBackToHome,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.5.dp, AlertRedBorder),
+                ) {
+                    Text(
+                        text = "Cancel Demo Payment",
+                        fontWeight = FontWeight.Bold,
+                        color = AlertRed,
+                    )
+                }
             }
 
             Row(
@@ -368,6 +466,224 @@ fun UpiPaymentPreviewScreen(
         }
     }
 }
+
+@Composable
+private fun QrSafetyCheckCard(
+    safetyResult: QrSafetyResult,
+) {
+    val (bgColor, borderColor, accentColor, textColor) = when (safetyResult.riskLevel) {
+        QrRiskLevel.LOW_RISK_INDICATORS -> QuadColor(
+            bg = SafeEmeraldBg,
+            border = SafeEmeraldBorder,
+            accent = SafeEmerald,
+            text = SafeEmerald,
+        )
+        QrRiskLevel.CAUTION -> QuadColor(
+            bg = CautionAmberBg,
+            border = CautionAmberBorder,
+            accent = CautionAmber,
+            text = Color(0xFF78350F),
+        )
+        QrRiskLevel.HIGH_RISK -> QuadColor(
+            bg = AlertRedBg,
+            border = AlertRedBorder,
+            accent = AlertRed,
+            text = Color(0xFF7F1D1D),
+        )
+    }
+
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = when (safetyResult.riskLevel) {
+                            QrRiskLevel.LOW_RISK_INDICATORS -> Icons.Rounded.Info
+                            QrRiskLevel.CAUTION -> Icons.Rounded.WarningAmber
+                            QrRiskLevel.HIGH_RISK -> Icons.Rounded.ErrorOutline
+                        },
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = "PaySathi QR Safety Check",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = bgColor,
+                    border = BorderStroke(1.dp, borderColor),
+                ) {
+                    Text(
+                        text = "Risk Score: ${safetyResult.riskScore}/100",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accentColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = bgColor,
+                border = BorderStroke(1.dp, borderColor),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = safetyResult.riskLevel.displayLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accentColor,
+                    )
+                    Text(
+                        text = safetyResult.summaryMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor,
+                    )
+                }
+            }
+
+            Text(
+                text = safetyResult.scoreExplanation,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (safetyResult.warnings.isNotEmpty()) {
+                HorizontalDivider()
+                Text(
+                    text = "Detected Warning Signs (${safetyResult.warnings.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    safetyResult.warnings.forEach { warning ->
+                        QrSafetyWarningItem(warning = warning)
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = NavyPrimaryContainer.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "Recommended Action",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = NavyPrimary,
+                    )
+                    Text(
+                        text = safetyResult.recommendedAction,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NavyPrimary,
+                    )
+                }
+            }
+
+            Text(
+                text = safetyResult.disclaimer,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QrSafetyWarningItem(
+    warning: QrSafetyWarning,
+) {
+    val (badgeBg, badgeColor) = when (warning.severity) {
+        WarningSeverity.MINOR -> CautionAmberBg to CautionAmber
+        WarningSeverity.MODERATE -> CautionAmberBg to Color(0xFF92400E)
+        WarningSeverity.SERIOUS -> AlertRedBg to AlertRed
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = warning.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = badgeBg,
+                ) {
+                    Text(
+                        text = warning.severity.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeColor,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            Text(
+                text = warning.explanation,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private data class QuadColor(
+    val bg: Color,
+    val border: Color,
+    val accent: Color,
+    val text: Color,
+)
 
 @Composable
 private fun PreviewDetailRow(

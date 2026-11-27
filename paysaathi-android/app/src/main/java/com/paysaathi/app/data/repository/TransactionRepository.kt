@@ -111,6 +111,9 @@ class TransactionRepository(
             paymentMethod = "DEMO",
             isDemo = true,
             failureReason = failureReason,
+            safetyRiskLevel = request.safetyRiskLevel,
+            safetyRiskScore = request.safetyRiskScore,
+            safetyWarningSummary = request.safetyWarningSummary,
         )
 
         transactionDao.insertTransaction(record.toEntity())

@@ -82,6 +82,7 @@ class PaySathiPhase5PaymentAndHistoryTest {
     fun tearDown() {
         memoryDb.close()
         context.deleteDatabase("phase5_migration_restart_test.db")
+        context.deleteDatabase("phase6_migration_2_to_3_test.db")
     }
 
     @Test
@@ -127,9 +128,9 @@ class PaySathiPhase5PaymentAndHistoryTest {
         v1Helper.writableDatabase.close()
         v1Helper.close()
 
-        // Open v2 Room database using explicit MIGRATION_1_2 (non-destructive)
+        // Open v3 Room database using explicit MIGRATION_1_2 and MIGRATION_2_3 (non-destructive)
         val migratedDb = Room.databaseBuilder(context, PaySathiDatabase::class.java, dbName)
-            .addMigrations(PaySathiDatabase.MIGRATION_1_2)
+            .addMigrations(PaySathiDatabase.MIGRATION_1_2, PaySathiDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
 
@@ -152,7 +153,7 @@ class PaySathiPhase5PaymentAndHistoryTest {
 
         // Reopen database simulating full app restart
         val reopenedDb = Room.databaseBuilder(context, PaySathiDatabase::class.java, dbName)
-            .addMigrations(PaySathiDatabase.MIGRATION_1_2)
+            .addMigrations(PaySathiDatabase.MIGRATION_1_2, PaySathiDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
 
@@ -164,6 +165,108 @@ class PaySathiPhase5PaymentAndHistoryTest {
         assertEquals(SimulatedTransactionStatus.SIMULATED_SUCCESS.name, persisted?.status)
         assertTrue(persisted?.isDemo == true)
         reopenedDb.close()
+    }
+
+    @Test
+    fun roomMigration2To3_preservesExistingUsersAndTransactions() = runBlocking {
+        val dbName = "phase6_migration_2_to_3_test.db"
+        context.deleteDatabase(dbName)
+
+        // Create version 2 database with Phase 2 users and Phase 5 simulated_transactions (before Phase 6 columns)
+        val helperConfig = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(dbName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(2) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `users` (
+                            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            `fullName` TEXT NOT NULL,
+                            `mobileNumber` TEXT NOT NULL,
+                            `email` TEXT NOT NULL,
+                            `passwordHash` TEXT NOT NULL,
+                            `passwordSalt` TEXT NOT NULL,
+                            `isDemoAccount` INTEGER NOT NULL,
+                            `createdAtMillis` INTEGER NOT NULL,
+                            `updatedAtMillis` INTEGER NOT NULL
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_users_mobileNumber` ON `users` (`mobileNumber`)"
+                    )
+                    db.execSQL(
+                        """
+                        INSERT INTO `users` (`id`, `fullName`, `mobileNumber`, `email`, `passwordHash`, `passwordSalt`, `isDemoAccount`, `createdAtMillis`, `updatedAtMillis`)
+                        VALUES (1, 'Asha Devi', '9876543210', 'asha@example.com', 'hash', 'salt', 0, 1000, 1000)
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `simulated_transactions` (
+                            `id` TEXT NOT NULL,
+                            `recipientName` TEXT,
+                            `recipientUpiId` TEXT NOT NULL,
+                            `amountPaise` INTEGER NOT NULL,
+                            `currency` TEXT NOT NULL,
+                            `transactionNote` TEXT,
+                            `merchantCode` TEXT,
+                            `qrTransactionRef` TEXT,
+                            `paySathiDemoRef` TEXT NOT NULL,
+                            `timestampMillis` INTEGER NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `transactionType` TEXT NOT NULL,
+                            `paymentMethod` TEXT NOT NULL,
+                            `isDemo` INTEGER NOT NULL,
+                            `failureReason` TEXT,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_simulated_transactions_status` ON `simulated_transactions` (`status`)"
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_simulated_transactions_timestampMillis` ON `simulated_transactions` (`timestampMillis`)"
+                    )
+                    db.execSQL(
+                        """
+                        INSERT INTO `simulated_transactions` (
+                            `id`, `recipientName`, `recipientUpiId`, `amountPaise`, `currency`,
+                            `transactionNote`, `merchantCode`, `qrTransactionRef`, `paySathiDemoRef`,
+                            `timestampMillis`, `status`, `transactionType`, `paymentMethod`, `isDemo`, `failureReason`
+                        ) VALUES (
+                            'PS-DEMO-OLD01', 'Legacy Pharmacy', 'legacy@okaxis', 15000, 'INR',
+                            'Medicines', '5912', 'OLDREF1', 'PSREF-LEGACY1',
+                            1700000000000, 'SIMULATED_SUCCESS', 'SIMULATED PAYMENT', 'DEMO', 1, NULL
+                        )
+                        """.trimIndent()
+                    )
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+            })
+            .build()
+        val v2Helper = FrameworkSQLiteOpenHelperFactory().create(helperConfig)
+        v2Helper.writableDatabase.close()
+        v2Helper.close()
+
+        val migratedDb = Room.databaseBuilder(context, PaySathiDatabase::class.java, dbName)
+            .addMigrations(PaySathiDatabase.MIGRATION_1_2, PaySathiDatabase.MIGRATION_2_3)
+            .allowMainThreadQueries()
+            .build()
+
+        val preservedUser = migratedDb.userDao().getUserByMobile("9876543210")
+        assertNotNull(preservedUser)
+        assertEquals("Asha Devi", preservedUser?.fullName)
+
+        val preservedOldTxn = migratedDb.simulatedTransactionDao().getTransactionById("PS-DEMO-OLD01")
+        assertNotNull(preservedOldTxn)
+        assertEquals("Legacy Pharmacy", preservedOldTxn?.recipientName)
+        assertEquals(15000L, preservedOldTxn?.amountPaise)
+        assertEquals(null, preservedOldTxn?.safetyRiskLevel)
+        assertEquals(null, preservedOldTxn?.safetyRiskScore)
+        migratedDb.close()
     }
 
     @Test

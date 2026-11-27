@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.model.SimulatedTransactionType
+import com.paysaathi.app.domain.safety.QrRiskLevel
 
 @Entity(
     tableName = "simulated_transactions",
@@ -31,6 +32,9 @@ data class SimulatedTransactionEntity(
     val paymentMethod: String,
     val isDemo: Boolean,
     val failureReason: String?,
+    val safetyRiskLevel: String? = null,
+    val safetyRiskScore: Int? = null,
+    val safetyWarningSummary: String? = null,
 )
 
 fun SimulatedTransactionEntity.toDomainModel(): SimulatedTransaction = SimulatedTransaction(
@@ -47,8 +51,11 @@ fun SimulatedTransactionEntity.toDomainModel(): SimulatedTransaction = Simulated
     status = SimulatedTransactionStatus.fromStorage(status),
     transactionType = SimulatedTransactionType.fromStorage(transactionType),
     paymentMethod = paymentMethod,
-    isDemo = true, // Every stored transaction in Phase 5 is strictly simulated/demo
+    isDemo = true, // Every stored transaction in Phase 5+ is strictly simulated/demo
     failureReason = failureReason,
+    safetyRiskLevel = QrRiskLevel.fromStorage(safetyRiskLevel),
+    safetyRiskScore = safetyRiskScore,
+    safetyWarningSummary = safetyWarningSummary,
 )
 
 fun SimulatedTransaction.toEntity(): SimulatedTransactionEntity = SimulatedTransactionEntity(
@@ -67,4 +74,7 @@ fun SimulatedTransaction.toEntity(): SimulatedTransactionEntity = SimulatedTrans
     paymentMethod = "DEMO",
     isDemo = true,
     failureReason = failureReason,
+    safetyRiskLevel = safetyRiskLevel?.name,
+    safetyRiskScore = safetyRiskScore,
+    safetyWarningSummary = safetyWarningSummary,
 )
