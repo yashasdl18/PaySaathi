@@ -1,0 +1,121 @@
+package com.paysaathi.app
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.paysaathi.app.ui.auth.AuthUiState
+import com.paysaathi.app.ui.auth.DemoUserProfile
+import com.paysaathi.app.ui.screens.LoginScreen
+import com.paysaathi.app.ui.screens.MainHomeShell
+import com.paysaathi.app.ui.screens.RegistrationScreen
+import com.paysaathi.app.ui.screens.WelcomeScreen
+import com.paysaathi.app.ui.theme.PaySaathiTheme
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class PaySathiPhase1UiTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun welcomeScreen_displaysHeadlineAndTriggersActions() {
+        var getStartedClicked = false
+        var loginClicked = false
+
+        composeTestRule.setContent {
+            PaySaathiTheme(darkTheme = false) {
+                WelcomeScreen(
+                    onGetStarted = { getStartedClicked = true },
+                    onLogin = { loginClicked = true },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Your Money. Your Safety. Your Control.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Get Started").performScrollTo().performClick()
+        assertTrue(getStartedClicked)
+
+        composeTestRule.onNodeWithText("Already have an account? Login").performScrollTo().performClick()
+        assertTrue(loginClicked)
+    }
+
+    @Test
+    fun loginScreen_emptySubmitShowsValidationErrors() {
+        composeTestRule.setContent {
+            PaySaathiTheme(darkTheme = false) {
+                LoginScreen(
+                    authState = AuthUiState(),
+                    onLoginSubmit = { _, _ -> },
+                    onClearError = {},
+                    onNavigateToRegister = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Login").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Please enter your mobile number.").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Please enter your password.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun registrationScreen_emptySubmitShowsValidationErrors() {
+        composeTestRule.setContent {
+            PaySaathiTheme(darkTheme = false) {
+                RegistrationScreen(
+                    onRegisterSubmit = { _, _, _, _, _ -> false },
+                    onNavigateToLogin = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Register").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Please enter your full name.").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Please enter your mobile number.").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Please enter your email address.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun mainHomeShell_displaysDashboardAndSwitchesBottomTabs() {
+        var logoutClicked = false
+        val demoUser = DemoUserProfile(
+            fullName = "User",
+            mobileNumber = "9876543210",
+            email = "user@paysathi.demo",
+        )
+
+        composeTestRule.setContent {
+            PaySaathiTheme(darkTheme = false) {
+                MainHomeShell(
+                    user = demoUser,
+                    onEditProfile = { _, _ -> null },
+                    onLogout = { logoutClicked = true },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Hello, User!").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Your account is protected").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Scan & Pay").performClick()
+        composeTestRule.onNodeWithText("OK").performClick()
+
+        composeTestRule.onNodeWithText("Security").performClick()
+        composeTestRule.onNodeWithText("Security Center").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("History").performClick()
+        composeTestRule.onNodeWithText("Transaction & Safety History").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Profile").performClick()
+        composeTestRule.onNodeWithText("+91 9876543210").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Logout").performClick()
+        assertTrue(logoutClicked)
+    }
+}

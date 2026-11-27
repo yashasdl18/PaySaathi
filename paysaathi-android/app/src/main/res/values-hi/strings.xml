@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PaySaathi</string>
+    <string name="app_name">PaySathi</string>
     <string name="tagline">AI भुगतान सुरक्षा सहायक</string>
     <string name="welcome_prefix">नमस्ते</string>
     <string name="dashboard_subtitle">पैसे भेजने से पहले जांचें। PaySaathi कभी OTP या UPI PIN नहीं मांगता।</string>

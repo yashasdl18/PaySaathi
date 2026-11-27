@@ -9,12 +9,14 @@ import androidx.compose.ui.graphics.Color
 import com.paysaathi.app.domain.model.TextScaleMode
 
 private val LightColors = lightColorScheme(
-    primary = TrustBlue,
+    primary = NavyPrimary,
     onPrimary = Color.White,
-    primaryContainer = TrustBlueContainer,
-    onPrimaryContainer = TrustBlue,
-    secondary = SafeEmerald,
+    primaryContainer = NavyPrimaryContainer,
+    onPrimaryContainer = NavyPrimary,
+    secondary = TealAccent,
     onSecondary = Color.White,
+    secondaryContainer = TealAccentContainer,
+    onSecondaryContainer = SafeEmerald,
     error = AlertRed,
     onError = Color.White,
     background = SurfaceLight,
@@ -28,18 +30,20 @@ private val LightColors = lightColorScheme(
 
 private val DarkColors = darkColorScheme(
     primary = TrustBlueDark,
-    onPrimary = Color(0xFF0F172A),
+    onPrimary = NavyPrimary,
     primaryContainer = TrustBlueContainerDark,
     onPrimaryContainer = TrustBlueDark,
-    secondary = Color(0xFF5EEAD4),
+    secondary = Color(0xFF2DD4BF),
     onSecondary = Color(0xFF042F2E),
+    secondaryContainer = SafeEmeraldBgDark,
+    onSecondaryContainer = Color(0xFF99F6E4),
     error = Color(0xFFFCA5A5),
     onError = Color(0xFF450A0A),
     background = SurfaceDark,
     onBackground = OnSurfaceDark,
     surface = CardDark,
     onSurface = OnSurfaceDark,
-    surfaceVariant = Color(0xFF334155),
+    surfaceVariant = Color(0xFF1E324D),
     onSurfaceVariant = MutedTextDark,
     outline = OutlineDark,
 )
