@@ -91,9 +91,7 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.paysaathi.app.domain.upi.UpiParseResult
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
-import com.paysaathi.app.domain.upi.UpiQrParser
 import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.AlertRedBg
 import com.paysaathi.app.ui.theme.CautionAmber
@@ -102,14 +100,34 @@ import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.NavyPrimaryContainer
 import com.paysaathi.app.ui.theme.TealAccent
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.Flow
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QrScannerScreen(
     onValidUpiScanned: (UpiPaymentDetails) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    resetTrigger: Int = 0,
+) {
+    QrScannerHost(
+        onValidUpiScanned = onValidUpiScanned,
+        onBack = onBack,
+        modifier = modifier,
+        resetTrigger = resetTrigger,
+        enableCameraPreview = true,
+        injectedQrPayloads = null,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun QrScannerHost(
+    onValidUpiScanned: (UpiPaymentDetails) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    resetTrigger: Int = 0,
+    enableCameraPreview: Boolean = true,
+    injectedQrPayloads: Flow<String>? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -120,44 +138,58 @@ fun QrScannerScreen(
     }
     var hasRequestedOnce by remember { mutableStateOf(false) }
 
-    var scannerState by remember {
-        mutableStateOf<QrScannerUiState>(
-            if (hasCameraPermission) {
-                QrScannerUiState.Scanning
-            } else {
-                QrScannerUiState.PermissionRequired(permanentlyDenied = false)
-            }
+    val stateMachine = remember {
+        QrScannerStateMachine(
+            initialHasPermission = hasCameraPermission,
+            onValidUpiScanned = { details -> latestOnValidUpiScanned(details) },
         )
     }
+    var scannerState by remember { mutableStateOf(stateMachine.uiState) }
 
     var torchEnabled by remember { mutableStateOf(false) }
     var hasFlashUnit by remember { mutableStateOf(false) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
-
-    val scanLocked = remember { AtomicBoolean(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         hasRequestedOnce = true
         hasCameraPermission = granted
-        if (granted) {
-            scanLocked.set(false)
-            scannerState = QrScannerUiState.Scanning
+        val permanentlyDenied = if (granted) {
+            false
         } else {
             val activity = context.findActivity()
             val showRationale = activity?.let {
                 ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
             } ?: true
-            val permanentlyDenied = hasRequestedOnce && !showRationale
-            scannerState = QrScannerUiState.PermissionRequired(permanentlyDenied = permanentlyDenied)
+            hasRequestedOnce && !showRationale
         }
+        scannerState = stateMachine.onPermissionResult(
+            granted = granted,
+            permanentlyDenied = permanentlyDenied,
+        )
     }
 
-    // Request camera permission automatically when entering without permission, and refresh on resume
+    // Request camera permission automatically when entering without permission
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) {
             permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    // Explicit reset signal when returning from Payment Preview (Scan Again / Back) without recreating camera
+    LaunchedEffect(resetTrigger) {
+        if (resetTrigger > 0) {
+            val grantedNow = context.hasCameraPermission()
+            hasCameraPermission = grantedNow
+            scannerState = stateMachine.resetForScanAgain(hasCameraPermission = grantedNow)
+        }
+    }
+
+    // Optional test payload stream for deterministic instrumentation UI verification
+    LaunchedEffect(injectedQrPayloads) {
+        injectedQrPayloads?.collect { rawValue ->
+            scannerState = stateMachine.onQrDetected(rawValue)
         }
     }
 
@@ -166,10 +198,7 @@ fun QrScannerScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 val grantedNow = context.hasCameraPermission()
                 hasCameraPermission = grantedNow
-                if (grantedNow && scannerState is QrScannerUiState.PermissionRequired) {
-                    scanLocked.set(false)
-                    scannerState = QrScannerUiState.Scanning
-                }
+                scannerState = stateMachine.onResume(hasCameraPermission = grantedNow)
             } else if (event == Lifecycle.Event.ON_STOP) {
                 torchEnabled = false
             }
@@ -181,28 +210,13 @@ fun QrScannerScreen(
     }
 
     fun resetScannerToScanning() {
-        scanLocked.set(false)
-        scannerState = QrScannerUiState.Scanning
+        val grantedNow = context.hasCameraPermission()
+        hasCameraPermission = grantedNow
+        scannerState = stateMachine.resetForScanAgain(hasCameraPermission = grantedNow)
     }
 
     fun handleQrPayload(rawValue: String) {
-        if (!scanLocked.compareAndSet(false, true)) return
-        scannerState = QrScannerUiState.QrDetected
-
-        when (val result = UpiQrParser.parse(rawValue)) {
-            is UpiParseResult.Valid -> {
-                scannerState = QrScannerUiState.ValidUpiQr(result.details)
-                latestOnValidUpiScanned(result.details)
-            }
-
-            is UpiParseResult.Invalid -> {
-                scannerState = QrScannerUiState.InvalidQr(result.reason)
-            }
-
-            is UpiParseResult.Unsupported -> {
-                scannerState = QrScannerUiState.UnsupportedQr(result.reason)
-            }
-        }
+        scannerState = stateMachine.onQrDetected(rawValue)
     }
 
     Scaffold(
@@ -298,24 +312,30 @@ fun QrScannerScreen(
 
                 else -> {
                     // Live CameraX Preview + Frame + Scanning / Invalid / Unsupported states
-                    CameraPreviewWithAnalyzer(
-                        isAnalyzingEnabled = state is QrScannerUiState.Scanning,
-                        onCameraReady = { camera ->
-                            boundCamera = camera
-                            hasFlashUnit = camera.cameraInfo.hasFlashUnit()
-                        },
-                        onCameraError = { message ->
-                            hasFlashUnit = false
-                            boundCamera = null
-                            scannerState = QrScannerUiState.CameraUnavailable(message)
-                        },
-                        onAnalyzerError = { message ->
-                            if (scanLocked.compareAndSet(false, true)) {
-                                scannerState = QrScannerUiState.ScannerError(message)
-                            }
-                        },
-                        onQrDetected = ::handleQrPayload,
-                    )
+                    if (enableCameraPreview) {
+                        CameraPreviewWithAnalyzer(
+                            isAnalyzingEnabled = state is QrScannerUiState.Scanning,
+                            onCameraReady = { camera ->
+                                boundCamera = camera
+                                hasFlashUnit = camera.cameraInfo.hasFlashUnit()
+                            },
+                            onCameraError = { message ->
+                                hasFlashUnit = false
+                                boundCamera = null
+                                scannerState = stateMachine.onCameraUnavailable(message)
+                            },
+                            onAnalyzerError = { message ->
+                                scannerState = stateMachine.onScannerError(message)
+                            },
+                            onQrDetected = ::handleQrPayload,
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black),
+                        )
+                    }
 
                     ScannerOverlayFrame(
                         isDetecting = state is QrScannerUiState.QrDetected,
@@ -433,6 +453,7 @@ private fun CameraPreviewWithAnalyzer(
                                     }
                                 }
                                 .addOnFailureListener {
+                                    if (!latestIsAnalyzing) return@addOnFailureListener
                                     latestOnAnalyzerError(
                                         "Unable to read QR code right now. Please try scanning again."
                                     )

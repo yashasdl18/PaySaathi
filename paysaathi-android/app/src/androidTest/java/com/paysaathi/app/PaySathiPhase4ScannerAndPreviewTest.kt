@@ -1,6 +1,15 @@
 package com.paysaathi.app
 
 import android.Manifest
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
@@ -12,16 +21,22 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
 import com.paysaathi.app.ui.scanner.CameraPermissionRequiredView
+import com.paysaathi.app.ui.scanner.QrScannerHost
 import com.paysaathi.app.ui.scanner.ScannerStatusMessageView
 import com.paysaathi.app.ui.scanner.UpiPaymentPreviewScreen
 import com.paysaathi.app.ui.screens.MainHomeShell
 import com.paysaathi.app.ui.screens.SecurityCenterScreen
 import com.paysaathi.app.ui.theme.PaySaathiTheme
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -64,6 +79,142 @@ class PaySathiPhase4ScannerAndPreviewTest {
         composeTestRule.onNodeWithContentDescription("Back").performClick()
 
         composeTestRule.onNodeWithText("Meera Devi!", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun scanValidQr_scanAgainAndSystemBack_resumesScannerAndShowsNewQrDetails() {
+        val qrPayloads = MutableSharedFlow<String>(extraBufferCapacity = 4)
+        var backDispatcher: OnBackPressedDispatcher? = null
+
+        composeTestRule.setContent {
+            PaySaathiTheme(darkTheme = false) {
+                backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                val navController = rememberNavController()
+                val backStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = backStackEntry?.destination?.route
+                var scannedDetails by remember { mutableStateOf<UpiPaymentDetails?>(null) }
+                var resetTrigger by remember { mutableIntStateOf(0) }
+                var previousRoute by remember { mutableStateOf<String?>(null) }
+
+                LaunchedEffect(currentRoute) {
+                    if (currentRoute == "scanner") {
+                        scannedDetails = null
+                        if (previousRoute == "preview") {
+                            resetTrigger += 1
+                        }
+                    }
+                    previousRoute = currentRoute
+                }
+
+                fun returnToScanner() {
+                    resetTrigger += 1
+                    navController.popBackStack("scanner", inclusive = false)
+                }
+
+                NavHost(navController = navController, startDestination = "scanner") {
+                    composable("scanner") {
+                        QrScannerHost(
+                            onValidUpiScanned = { details ->
+                                scannedDetails = details
+                                navController.navigate("preview") { launchSingleTop = true }
+                            },
+                            onBack = {},
+                            resetTrigger = resetTrigger,
+                            enableCameraPreview = false,
+                            injectedQrPayloads = qrPayloads,
+                        )
+                    }
+                    composable("preview") {
+                        BackHandler { returnToScanner() }
+                        val details = scannedDetails
+                        if (details == null) {
+                            LaunchedEffect(Unit) { returnToScanner() }
+                        } else {
+                            UpiPaymentPreviewScreen(
+                                details = details,
+                                onScanAgain = ::returnToScanner,
+                                onBackToHome = {},
+                                onBack = ::returnToScanner,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1. Valid QR #1 -> Preview #1
+        composeTestRule.onNodeWithText("Place the QR code inside the frame").assertIsDisplayed()
+        composeTestRule.runOnIdle {
+            qrPayloads.tryEmit("upi://pay?pa=first.shop@okaxis&pn=First%20Grocery&am=150.00&cu=INR")
+        }
+        composeTestRule.onNodeWithText("UPI Payment Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("First Grocery").assertIsDisplayed()
+        composeTestRule.onNodeWithText("first.shop@okaxis").assertIsDisplayed()
+        composeTestRule.onNodeWithText("INR 150.00").assertIsDisplayed()
+
+        // 2. Tap Scan Again -> Scanner resumes cleanly
+        composeTestRule.onNodeWithText("Scan Again").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Scan UPI QR").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Place the QR code inside the frame").assertIsDisplayed()
+
+        // 3. Scan different Valid QR #2 -> Preview #2 displays QR #2 data, not stale QR #1 data
+        composeTestRule.runOnIdle {
+            qrPayloads.tryEmit("upi://pay?pa=second.medical@ybl&pn=Second%20Medical&am=320.50&cu=INR")
+        }
+        composeTestRule.onNodeWithText("UPI Payment Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Second Medical").assertIsDisplayed()
+        composeTestRule.onNodeWithText("second.medical@ybl").assertIsDisplayed()
+        composeTestRule.onNodeWithText("INR 320.50").assertIsDisplayed()
+        composeTestRule.onNodeWithText("First Grocery").assertDoesNotExist()
+
+        // 4. System Back navigation returns to Scanner without freezing it
+        composeTestRule.runOnUiThread {
+            backDispatcher?.onBackPressed()
+        }
+        composeTestRule.onNodeWithText("Place the QR code inside the frame").assertIsDisplayed()
+
+        // 5. Scan Valid QR #3 immediately after system Back -> Preview #3
+        composeTestRule.runOnIdle {
+            qrPayloads.tryEmit("upi://pay?pa=third.books@sbi&pn=Third%20Books&am=95.00&cu=INR")
+        }
+        composeTestRule.onNodeWithText("UPI Payment Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Third Books").assertIsDisplayed()
+        composeTestRule.onNodeWithText("third.books@sbi").assertIsDisplayed()
+        composeTestRule.onNodeWithText("INR 95.00").assertIsDisplayed()
+    }
+
+    @Test
+    fun invalidQr_scanAgain_resetsScannerAndAllowsValidQrScan() {
+        val qrPayloads = MutableSharedFlow<String>(extraBufferCapacity = 4)
+        var capturedPayeeId: String? = null
+
+        composeTestRule.setContent {
+            PaySaathiTheme(darkTheme = false) {
+                QrScannerHost(
+                    onValidUpiScanned = { capturedPayeeId = it.payeeUpiId },
+                    onBack = {},
+                    enableCameraPreview = false,
+                    injectedQrPayloads = qrPayloads,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Place the QR code inside the frame").assertIsDisplayed()
+        composeTestRule.runOnIdle {
+            qrPayloads.tryEmit("upi://pay?pn=MissingUpiId")
+        }
+
+        composeTestRule.onNodeWithText("Invalid UPI QR Code").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Scan Again").performClick()
+        composeTestRule.onNodeWithText("Invalid UPI QR Code").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Place the QR code inside the frame").assertIsDisplayed()
+
+        composeTestRule.runOnIdle {
+            qrPayloads.tryEmit("upi://pay?pa=fresh@okaxis&pn=Fresh%20Store&am=40")
+        }
+        composeTestRule.runOnIdle {
+            assertTrue(capturedPayeeId == "fresh@okaxis")
+        }
     }
 
     @Test

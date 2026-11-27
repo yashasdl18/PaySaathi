@@ -1,5 +1,6 @@
 package com.paysaathi.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,12 +72,28 @@ fun MainHomeShell(
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val currentRoute = currentDestination?.route
     val isTopLevelTab = BottomTab.entries.any { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     } || currentDestination == null
 
     // Ephemeral in-memory scanned details (Phase 4 strictly does NOT store scanned UPI details in Room)
     var scannedPaymentDetails by remember { mutableStateOf<UpiPaymentDetails?>(null) }
+    var scannerResetTrigger by remember { mutableIntStateOf(0) }
+    var previousRoute by remember { mutableStateOf<String?>(null) }
+
+    // Ensure returning from preview (including system Back) resets the scanner and clears stale details
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == ROUTE_QR_SCANNER) {
+            scannedPaymentDetails = null
+            if (previousRoute == ROUTE_UPI_PREVIEW) {
+                scannerResetTrigger += 1
+            }
+        } else if (currentRoute != ROUTE_UPI_PREVIEW) {
+            scannedPaymentDetails = null
+        }
+        previousRoute = currentRoute
+    }
 
     fun navigateToTab(tab: BottomTab) {
         tabNavController.navigate(tab.route) {
@@ -89,9 +107,15 @@ fun MainHomeShell(
 
     fun openQrScanner() {
         scannedPaymentDetails = null
+        scannerResetTrigger += 1
         tabNavController.navigate(ROUTE_QR_SCANNER) {
             launchSingleTop = true
         }
+    }
+
+    fun returnToQrScanner() {
+        scannerResetTrigger += 1
+        tabNavController.popBackStack(ROUTE_QR_SCANNER, inclusive = false)
     }
 
     fun openPlaceholderFeature(feature: PlaceholderFeature) {
@@ -188,30 +212,27 @@ fun MainHomeShell(
                         }
                     },
                     onBack = { tabNavController.popBackStack() },
+                    resetTrigger = scannerResetTrigger,
                 )
             }
 
             composable(ROUTE_UPI_PREVIEW) {
+                BackHandler {
+                    returnToQrScanner()
+                }
                 val details = scannedPaymentDetails
                 if (details == null) {
                     LaunchedEffect(Unit) {
-                        tabNavController.popBackStack()
+                        returnToQrScanner()
                     }
                 } else {
                     UpiPaymentPreviewScreen(
                         details = details,
-                        onScanAgain = {
-                            scannedPaymentDetails = null
-                            tabNavController.popBackStack()
-                        },
+                        onScanAgain = ::returnToQrScanner,
                         onBackToHome = {
-                            scannedPaymentDetails = null
                             tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
                         },
-                        onBack = {
-                            scannedPaymentDetails = null
-                            tabNavController.popBackStack()
-                        },
+                        onBack = ::returnToQrScanner,
                     )
                 }
             }
