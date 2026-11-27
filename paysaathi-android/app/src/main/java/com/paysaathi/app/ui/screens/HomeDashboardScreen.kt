@@ -31,6 +31,8 @@ import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -90,6 +92,7 @@ fun HomeDashboardScreen(
     onOpenPlaceholderFeature: (PlaceholderFeature) -> Unit,
     modifier: Modifier = Modifier,
     dashboardStats: DashboardTransactionStats = DashboardTransactionStats(),
+    unreadNotificationCount: Int = 0,
     onTransactionClick: (String) -> Unit = {},
     currentHourOfDay: Int = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
 ) {
@@ -141,14 +144,29 @@ fun HomeDashboardScreen(
                     ) {
                         IconButton(
                             onClick = onNotificationsClick,
-                            modifier = Modifier.size(46.dp),
+                            modifier = Modifier.size(48.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.NotificationsNone,
-                                contentDescription = "Notifications",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp),
-                            )
+                            BadgedBox(
+                                badge = {
+                                    if (unreadNotificationCount > 0) {
+                                        Badge(
+                                            containerColor = AlertRed,
+                                            contentColor = Color.White,
+                                        ) {
+                                            Text(
+                                                text = if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString(),
+                                            )
+                                        }
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsNone,
+                                    contentDescription = "Notifications",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
                         }
                     }
 
@@ -384,7 +402,7 @@ private fun DemoTransactionStatsSection(
                         text = PaymentAmountValidator.formatInr(stats.successfulTotalPaise),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = NavyPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
 
@@ -490,14 +508,14 @@ private fun DemoTransactionStatsSection(
                     Icon(
                         imageVector = Icons.Rounded.History,
                         contentDescription = null,
-                        tint = NavyPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "View All History",
                         fontWeight = FontWeight.Bold,
-                        color = NavyPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -614,7 +632,7 @@ private fun RecentTransactionRow(
                 text = transaction.formattedAmount,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = NavyPrimary,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }

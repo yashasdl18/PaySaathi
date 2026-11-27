@@ -1,5 +1,8 @@
 package com.paysaathi.app.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,12 +16,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CrisisAlert
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.School
@@ -29,14 +37,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.ui.components.FeatureShortcutTile
@@ -61,6 +72,8 @@ fun SecurityCenterScreen(
     onOpenPlaceholderFeature: (PlaceholderFeature) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -75,14 +88,14 @@ fun SecurityCenterScreen(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "Educational safety guidance, manual checks, and planned tools",
+                    text = "Educational payment safety guidance, offline QR checks, and reporting resources",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        // Honest Safety Center Status Card
+        // Honest Safety Center Status Card (No fake fraud certifications or automated claims)
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -153,15 +166,24 @@ fun SecurityCenterScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = SafeEmerald.copy(alpha = 0.92f),
                     )
+
+                    HorizontalDivider(color = SafeEmeraldBorder)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        StatusCapabilityLine("Local app security features (Keystore session & PBKDF2 password hashing)")
+                        StatusCapabilityLine("Offline QR analysis available before simulated payment")
+                        StatusCapabilityLine("Security checklist available for calm verification")
+                        StatusCapabilityLine("No real payments processed — strictly offline DEMO mode")
+                    }
                 }
             }
         }
 
-        // 1. Available Safety Guidance
+        // 1. Available Safety Guidance + Full UPI Safety Rules
         item {
             SectionHeader(
                 title = "Available Safety Guidance",
-                subtitle = "Educational checklists & tips available now",
+                subtitle = "Essential UPI rules & checklists available offline",
             )
             Spacer(modifier = Modifier.height(10.dp))
             Card(
@@ -179,10 +201,11 @@ fun SecurityCenterScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     val checklistItems = listOf(
-                        "You NEVER need to enter your UPI PIN or scan a QR code to receive money.",
-                        "Always verify the receiver's registered banking name independently before paying.",
-                        "Hang up and verify directly if a caller pressures you to pay urgently.",
-                        "Never share OTPs or install remote screen-sharing apps for customer support.",
+                        "You NEVER need to enter your UPI PIN or scan a QR code to receive money or get a refund.",
+                        "Always verify the receiver's registered name and exact UPI ID independently before paying.",
+                        "Never blindly trust QR codes forwarded by strangers or marketplace buyers.",
+                        "Never install screen-sharing apps (like AnyDesk or TeamViewer) or unknown APK files shared by callers.",
+                        "Hang up and verify directly through your bank's official app if someone creates urgent fear or offers prizes.",
                     )
                     checklistItems.forEach { tip ->
                         Row(
@@ -207,25 +230,75 @@ fun SecurityCenterScreen(
             }
         }
 
+        // Never Share List
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = AlertRedBg),
+                border = BorderStroke(1.dp, AlertRedBorder),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Block,
+                            contentDescription = null,
+                            tint = AlertRed,
+                        )
+                        Text(
+                            text = "Never Share With Anyone",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = AlertRed,
+                        )
+                    }
+                    listOf(
+                        "UPI PIN, ATM PIN, or Debit/Credit Card CVV",
+                        "One-Time Passwords (OTPs) from SMS or email",
+                        "Net-banking passwords or remote screen-sharing codes",
+                        "Unverified 'refund' QR codes or collect-request approvals",
+                    ).forEach { secret ->
+                        Text(
+                            text = "• $secret",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF7F1D1D),
+                        )
+                    }
+                }
+            }
+        }
+
         // Everyday Security Tips
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecurityInfoTipCard(
                     title = "Verify Official Helplines Yourself",
-                    body = "Never call support numbers found in unverified SMS or social media posts. Use your bank's official app or card helpline.",
+                    body = "Never call support numbers found in unverified SMS, WhatsApp messages, or search ads. Use your bank's official app or card helpline.",
                 )
                 SecurityInfoTipCard(
-                    title = "Double-Check Collect Requests",
-                    body = "If someone says they sent you money and asks you to 'Approve' a notification, stop — approving a collect request sends money out.",
+                    title = "Double-Check Refund & Collect Requests",
+                    body = "Refunds do NOT require scanning a QR code or entering a UPI PIN. Approving a collect request sends money out of your account.",
+                )
+                SecurityInfoTipCard(
+                    title = "Avoid Unknown APKs & Remote-Control Apps",
+                    body = "Fraudsters posing as bank or courier staff often ask victims to download unknown APK links or screen-sharing tools to steal OTPs.",
                 )
             }
         }
 
-        // Common Scam Warning Signs
+        // How to Spot Suspicious Requests + What to Do If Suspicious
         item {
             SectionHeader(
                 title = "Common Scam Warning Signs",
-                subtitle = "Educational red flags to watch out for",
+                subtitle = "How to spot suspicious requests and respond calmly",
             )
             Spacer(modifier = Modifier.height(10.dp))
             Card(
@@ -238,9 +311,9 @@ fun SecurityCenterScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     val warnings = listOf(
-                        "Urgent 'KYC Expired / SIM Block' threats demanding instant payment.",
+                        "Urgent 'KYC Expired / Electricity or SIM Block' threats demanding instant payment.",
                         "Buyers on marketplaces asking you to scan a QR code to 'receive' advance money.",
-                        "Calls claiming a relative is in trouble or a parcel is held at customs.",
+                        "Fake customer-care callers asking you to pay a verification fee or enter your PIN.",
                         "Strangers asking you to download remote access apps like AnyDesk or TeamViewer.",
                     )
                     warnings.forEach { sign ->
@@ -263,6 +336,23 @@ fun SecurityCenterScreen(
                             )
                         }
                     }
+
+                    HorizontalDivider(color = CautionAmberBorder)
+
+                    Text(
+                        text = "What To Do If A Request Feels Suspicious",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF78350F),
+                    )
+                    Text(
+                        text = "1. Pause immediately and cancel any pending payment screen.\n" +
+                            "2. Do not enter your UPI PIN, share OTPs, or call back numbers sent in messages.\n" +
+                            "3. Call the person or official business using a number you already trust.\n" +
+                            "4. If money was lost, report immediately to your bank, 1930, and cybercrime.gov.in.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFF78350F),
+                    )
                 }
             }
         }
@@ -329,7 +419,7 @@ fun SecurityCenterScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            text = "• What it cannot detect: It cannot check bank account ownership, verify legitimate vs. mule IDs, monitor phone calls, or prevent real financial scams.",
+                            text = "• What it cannot detect: It cannot check bank account ownership, verify legitimate vs. mule IDs, monitor phone calls, guarantee safety, or provide bank-grade fraud detection.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
@@ -387,7 +477,7 @@ fun SecurityCenterScreen(
             }
         }
 
-        // Emergency Help Shortcut
+        // 4. Indian Cybercrime Reporting & Bank Support Distinction
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -398,7 +488,7 @@ fun SecurityCenterScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -411,17 +501,85 @@ fun SecurityCenterScreen(
                             modifier = Modifier.size(26.dp),
                         )
                         Text(
-                            text = "Emergency Help Shortcut",
+                            text = "Cybercrime & Fraud Reporting (India)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = AlertRed,
                         )
                     }
+
                     Text(
-                        text = "If you suspect financial fraud in India, contact your bank immediately and report on National Cybercrime Helpline 1930 or cybercrime.gov.in.",
+                        text = "• Emergency Helpline (1930): Call India's National Cybercrime Helpline immediately during the golden hour to request a hold on suspected fraudulent transfers.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFF7F1D1D),
                     )
+                    Text(
+                        text = "• National Cybercrime Portal (cybercrime.gov.in): File a formal online financial fraud report with transaction UTR/reference details.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFF7F1D1D),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalance,
+                            contentDescription = null,
+                            tint = Color(0xFF7F1D1D),
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp),
+                        )
+                        Text(
+                            text = "Bank / Payment App Support: Also contact your bank or UPI provider through their official in-app support or the number printed on your debit card to freeze accounts and raise a dispute.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF7F1D1D),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = { openDialer(context, "1930") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AlertRed,
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Call,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Call 1930", fontWeight = FontWeight.Bold)
+                        }
+
+                        OutlinedButton(
+                            onClick = { openWebsite(context, "https://cybercrime.gov.in") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.5.dp, AlertRed),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.OpenInNew,
+                                contentDescription = null,
+                                tint = AlertRed,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("cybercrime.gov.in", fontWeight = FontWeight.Bold, color = AlertRed)
+                        }
+                    }
+
                     Button(
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.EMERGENCY_KIT) },
                         modifier = Modifier
@@ -429,7 +587,7 @@ fun SecurityCenterScreen(
                             .defaultMinSize(minHeight = 48.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = AlertRed,
+                            containerColor = NavyPrimary,
                             contentColor = Color.White,
                         ),
                     ) {
@@ -439,6 +597,27 @@ fun SecurityCenterScreen(
             }
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+private fun StatusCapabilityLine(text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.CheckCircle,
+            contentDescription = null,
+            tint = SafeEmerald,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = SafeEmerald,
+        )
     }
 }
 
@@ -486,5 +665,27 @@ private fun SecurityInfoTipCard(
                 )
             }
         }
+    }
+}
+
+private fun openDialer(context: Context, phoneNumber: String) {
+    try {
+        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        // Gracefully ignore if no dialer app is present (e.g. tablets/emulators)
+    }
+}
+
+private fun openWebsite(context: Context, url: String) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        // Gracefully ignore if no browser app is present
     }
 }

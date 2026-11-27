@@ -7,6 +7,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.paysaathi.app.data.local.SettingsStorage
+import com.paysaathi.app.data.repository.NotificationRepository
 import com.paysaathi.app.ui.auth.AuthUiState
 import com.paysaathi.app.ui.screens.LoginScreen
 import com.paysaathi.app.ui.screens.MainHomeShell
@@ -32,6 +34,8 @@ fun PaySaathiNavHost(
     onClearProfileMessages: () -> Unit,
     onEditProfile: (fullName: String, email: String, onResult: (String?) -> Unit) -> Unit,
     onLogout: (onComplete: () -> Unit) -> Unit,
+    settingsStorage: SettingsStorage? = null,
+    notificationRepository: NotificationRepository? = null,
 ) {
     NavHost(
         navController = navController,
@@ -149,6 +153,8 @@ fun PaySaathiNavHost(
                             }
                         }
                     },
+                    notificationRepository = notificationRepository,
+                    settingsStorage = settingsStorage,
                 )
             }
         }

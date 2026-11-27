@@ -109,7 +109,7 @@ fun HistoryScreen(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Refresh history",
-                        tint = NavyPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -394,7 +394,7 @@ private fun SimulatedTransactionCard(
                         text = transaction.formattedAmount,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = NavyPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(

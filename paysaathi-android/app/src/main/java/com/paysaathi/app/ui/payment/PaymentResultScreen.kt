@@ -278,13 +278,13 @@ fun PaymentResultScreen(
                     Icon(
                         imageVector = Icons.Rounded.Home,
                         contentDescription = null,
-                        tint = NavyPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Go to Home",
                         fontWeight = FontWeight.Bold,
-                        color = NavyPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             } else {
@@ -314,13 +314,13 @@ fun PaymentResultScreen(
                     Icon(
                         imageVector = Icons.Rounded.Home,
                         contentDescription = null,
-                        tint = NavyPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Back to Home",
                         fontWeight = FontWeight.Bold,
-                        color = NavyPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }

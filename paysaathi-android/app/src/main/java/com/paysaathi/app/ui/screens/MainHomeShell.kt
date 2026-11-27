@@ -22,10 +22,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,19 +42,26 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.paysaathi.app.data.local.PaySathiDatabase
+import com.paysaathi.app.data.local.SettingsDataStore
+import com.paysaathi.app.data.local.SettingsStorage
+import com.paysaathi.app.data.notifications.SystemNotificationHelper
+import com.paysaathi.app.data.repository.NotificationRepository
 import com.paysaathi.app.data.repository.TransactionRepository
 import com.paysaathi.app.domain.model.DashboardTransactionStats
+import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.UserAccount
+import com.paysaathi.app.domain.safety.QrRiskLevel
 import com.paysaathi.app.ui.history.HistoryViewModel
 import com.paysaathi.app.ui.history.TransactionDetailsScreen
+import com.paysaathi.app.ui.notifications.NotificationsViewModel
 import com.paysaathi.app.ui.payment.PaymentConfirmationScreen
 import com.paysaathi.app.ui.payment.PaymentProcessingScreen
 import com.paysaathi.app.ui.payment.PaymentResultScreen
 import com.paysaathi.app.ui.payment.PaymentViewModel
 import com.paysaathi.app.ui.scanner.QrScannerScreen
 import com.paysaathi.app.ui.scanner.UpiPaymentPreviewScreen
-import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
+import com.paysaathi.app.ui.settings.SettingsViewModel
+import kotlinx.coroutines.launch
 
 private enum class BottomTab(
     val route: String,
@@ -69,6 +79,9 @@ private const val ROUTE_UPI_PREVIEW = "upi_payment_preview"
 private const val ROUTE_PAYMENT_CONFIRMATION = "payment_confirmation"
 private const val ROUTE_PAYMENT_PROCESSING = "payment_processing"
 private const val ROUTE_PAYMENT_RESULT = "payment_result"
+private const val ROUTE_NOTIFICATIONS = "notifications_center"
+private const val ROUTE_SETTINGS = "app_settings"
+private const val ROUTE_ABOUT = "about_paysathi"
 private const val ROUTE_TRANSACTION_DETAILS_PATTERN = "transaction_details/{transactionId}"
 
 private fun transactionDetailsRoute(transactionId: String): String =
@@ -76,8 +89,9 @@ private fun transactionDetailsRoute(transactionId: String): String =
 
 /**
  * Hosts the 4-tab Material 3 Bottom Navigation (Home, Security, History, Profile),
- * the real CameraX + ML Kit QR Scanner, the Phase 5 Simulated UPI Payment Flow,
- * persisted Room Transaction History + Details, and Coming Soon placeholder screens.
+ * the real CameraX + ML Kit QR Scanner, the Simulated UPI Payment Flow,
+ * persisted Room Transaction History + Details, Phase 8 In-App Notification Center,
+ * App Settings (DataStore), About PaySathi, and Coming Soon placeholder screens.
  */
 @Composable
 fun MainHomeShell(
@@ -89,38 +103,71 @@ fun MainHomeShell(
     onEditProfile: (fullName: String, email: String, onResult: (String?) -> Unit) -> Unit,
     onLogout: () -> Unit,
     transactionRepository: TransactionRepository? = null,
+    notificationRepository: NotificationRepository? = null,
+    settingsStorage: SettingsStorage? = null,
     simulationDelayMillis: Long = TransactionRepository.DEFAULT_SIMULATION_DELAY_MS,
 ) {
     val appContext = LocalContext.current.applicationContext
-    val resolvedRepository = remember(transactionRepository, appContext) {
+    val haptic = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val resolvedTransactionRepository = remember(transactionRepository, appContext) {
         transactionRepository ?: TransactionRepository(
             transactionDao = PaySathiDatabase.getInstance(appContext).simulatedTransactionDao(),
         )
     }
 
+    val resolvedNotificationRepository = remember(notificationRepository, appContext) {
+        notificationRepository ?: NotificationRepository(
+            notificationDao = PaySathiDatabase.getInstance(appContext).notificationDao(),
+        )
+    }
+
+    val resolvedSettingsStorage = remember(settingsStorage, appContext) {
+        settingsStorage ?: SettingsDataStore(appContext)
+    }
+
     val paymentViewModel: PaymentViewModel = if (transactionRepository == null) {
-        viewModel(factory = PaymentViewModel.provideFactory(resolvedRepository))
+        viewModel(factory = PaymentViewModel.provideFactory(resolvedTransactionRepository))
     } else {
-        remember(resolvedRepository, simulationDelayMillis) {
+        remember(resolvedTransactionRepository, simulationDelayMillis) {
             PaymentViewModel(
-                transactionRepository = resolvedRepository,
+                transactionRepository = resolvedTransactionRepository,
                 simulationDelayMillis = simulationDelayMillis,
             )
         }
     }
 
     val historyViewModel: HistoryViewModel = if (transactionRepository == null) {
-        viewModel(factory = HistoryViewModel.provideFactory(resolvedRepository))
+        viewModel(factory = HistoryViewModel.provideFactory(resolvedTransactionRepository))
     } else {
-        remember(resolvedRepository) {
-            HistoryViewModel(transactionRepository = resolvedRepository)
+        remember(resolvedTransactionRepository) {
+            HistoryViewModel(transactionRepository = resolvedTransactionRepository)
+        }
+    }
+
+    val notificationsViewModel: NotificationsViewModel = if (notificationRepository == null) {
+        viewModel(factory = NotificationsViewModel.provideFactory(resolvedNotificationRepository))
+    } else {
+        remember(resolvedNotificationRepository) {
+            NotificationsViewModel(notificationRepository = resolvedNotificationRepository)
+        }
+    }
+
+    val settingsViewModel: SettingsViewModel = if (settingsStorage == null) {
+        viewModel(factory = SettingsViewModel.provideFactory(resolvedSettingsStorage))
+    } else {
+        remember(resolvedSettingsStorage) {
+            SettingsViewModel(settingsStorage = resolvedSettingsStorage)
         }
     }
 
     val paymentUiState by paymentViewModel.uiState.collectAsStateWithLifecycle()
     val historyUiState by historyViewModel.uiState.collectAsStateWithLifecycle()
-    val dashboardStats by remember(resolvedRepository) {
-        resolvedRepository.observeDashboardStats()
+    val notificationsUiState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
+    val appSettings by settingsViewModel.settingsState.collectAsStateWithLifecycle()
+    val dashboardStats by remember(resolvedTransactionRepository) {
+        resolvedTransactionRepository.observeDashboardStats()
     }.collectAsStateWithLifecycle(initialValue = DashboardTransactionStats())
 
     val tabNavController = rememberNavController()
@@ -140,6 +187,27 @@ fun MainHomeShell(
             scannerResetTrigger += 1
         }
         previousRoute = currentRoute
+    }
+
+    fun triggerHapticIfEnabled() {
+        if (appSettings.hapticFeedbackEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    fun notifyPaymentCompleted(transaction: SimulatedTransaction) {
+        triggerHapticIfEnabled()
+        coroutineScope.launch {
+            val saved = resolvedNotificationRepository.recordSimulatedPaymentNotification(
+                transaction = transaction,
+                enabled = appSettings.paymentNotificationsEnabled,
+            )
+            SystemNotificationHelper.showIfPermitted(
+                context = appContext,
+                notification = saved,
+                systemNotificationsEnabled = appSettings.systemNotificationsEnabled,
+            )
+        }
     }
 
     fun navigateToTab(tab: BottomTab) {
@@ -186,8 +254,16 @@ fun MainHomeShell(
     }
 
     fun openPlaceholderFeature(feature: PlaceholderFeature) {
-        tabNavController.navigate(feature.route) {
-            launchSingleTop = true
+        when (feature) {
+            PlaceholderFeature.NOTIFICATIONS -> tabNavController.navigate(ROUTE_NOTIFICATIONS) {
+                launchSingleTop = true
+            }
+            PlaceholderFeature.SETTINGS -> tabNavController.navigate(ROUTE_SETTINGS) {
+                launchSingleTop = true
+            }
+            else -> tabNavController.navigate(feature.route) {
+                launchSingleTop = true
+            }
         }
     }
 
@@ -217,9 +293,9 @@ fun MainHomeShell(
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = NavyPrimary,
-                                selectedTextColor = NavyPrimary,
-                                indicatorColor = NavyPrimaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
@@ -241,12 +317,17 @@ fun MainHomeShell(
                 HomeDashboardScreen(
                     userName = user.fullName,
                     onProfileClick = { navigateToTab(BottomTab.PROFILE) },
-                    onNotificationsClick = { openPlaceholderFeature(PlaceholderFeature.NOTIFICATIONS) },
+                    onNotificationsClick = {
+                        tabNavController.navigate(ROUTE_NOTIFICATIONS) {
+                            launchSingleTop = true
+                        }
+                    },
                     onViewSecurityCenter = { navigateToTab(BottomTab.SECURITY) },
                     onHistoryShortcutClick = { navigateToTab(BottomTab.HISTORY) },
                     onOpenQrScanner = ::openQrScanner,
                     onOpenPlaceholderFeature = ::openPlaceholderFeature,
                     dashboardStats = dashboardStats,
+                    unreadNotificationCount = notificationsUiState.unreadCount,
                     onTransactionClick = { txnId ->
                         tabNavController.navigate(transactionDetailsRoute(txnId)) {
                             launchSingleTop = true
@@ -282,16 +363,84 @@ fun MainHomeShell(
                     profileStatusMessage = profileStatusMessage,
                     profileError = profileError,
                     onClearProfileMessages = onClearProfileMessages,
-                    onOpenSettings = { openPlaceholderFeature(PlaceholderFeature.SETTINGS) },
+                    onOpenSettings = {
+                        tabNavController.navigate(ROUTE_SETTINGS) {
+                            launchSingleTop = true
+                        }
+                    },
                     onEditProfile = onEditProfile,
                     onLogout = onLogout,
+                    onOpenAbout = {
+                        tabNavController.navigate(ROUTE_ABOUT) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+
+            composable(ROUTE_NOTIFICATIONS) {
+                NotificationsScreen(
+                    uiState = notificationsUiState,
+                    onSelectFilter = notificationsViewModel::selectFilter,
+                    onMarkAsRead = notificationsViewModel::markAsRead,
+                    onMarkAllAsRead = notificationsViewModel::markAllAsRead,
+                    onDeleteNotification = notificationsViewModel::deleteNotification,
+                    onClearAll = notificationsViewModel::clearAll,
+                    onOpenTransaction = { txnId ->
+                        tabNavController.navigate(transactionDetailsRoute(txnId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onBack = { tabNavController.popBackStack() },
+                )
+            }
+
+            composable(ROUTE_SETTINGS) {
+                SettingsScreen(
+                    settings = appSettings,
+                    onThemeModeChange = settingsViewModel::setThemeMode,
+                    onTextScaleModeChange = settingsViewModel::setTextScaleMode,
+                    onPaymentNotificationsChange = settingsViewModel::setPaymentNotificationsEnabled,
+                    onHighRiskAlertsChange = settingsViewModel::setHighRiskAlertsEnabled,
+                    onSystemNotificationsChange = settingsViewModel::setSystemNotificationsEnabled,
+                    onSecurityPreCheckTipsChange = settingsViewModel::setShowSecurityPreCheckTips,
+                    onHapticFeedbackChange = settingsViewModel::setHapticFeedbackEnabled,
+                    onOpenAbout = {
+                        tabNavController.navigate(ROUTE_ABOUT) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onLogout = onLogout,
+                    onBack = { tabNavController.popBackStack() },
+                )
+            }
+
+            composable(ROUTE_ABOUT) {
+                AboutPaySathiScreen(
+                    onBack = { tabNavController.popBackStack() },
                 )
             }
 
             composable(ROUTE_QR_SCANNER) {
                 QrScannerScreen(
                     onValidUpiScanned = { details ->
+                        triggerHapticIfEnabled()
                         paymentViewModel.startFromScannedQr(details)
+                        val scannedSafety = paymentViewModel.uiState.value.draft?.safetyResult
+                        if (scannedSafety != null && scannedSafety.riskLevel == QrRiskLevel.HIGH_RISK) {
+                            coroutineScope.launch {
+                                val saved = resolvedNotificationRepository.recordHighRiskQrNotification(
+                                    details = details,
+                                    safetyResult = scannedSafety,
+                                    enabled = appSettings.highRiskAlertsEnabled,
+                                )
+                                SystemNotificationHelper.showIfPermitted(
+                                    context = appContext,
+                                    notification = saved,
+                                    systemNotificationsEnabled = appSettings.systemNotificationsEnabled,
+                                )
+                            }
+                        }
                         tabNavController.navigate(ROUTE_UPI_PREVIEW) {
                             launchSingleTop = true
                         }
@@ -329,6 +478,7 @@ fun MainHomeShell(
                         highRiskAcknowledged = draft.highRiskAcknowledged,
                         acknowledgmentError = draft.acknowledgmentError,
                         onHighRiskAcknowledgedChange = paymentViewModel::setHighRiskAcknowledged,
+                        showSecurityPreCheckTips = appSettings.showSecurityPreCheckTips,
                         onScanAgain = ::returnToQrScanner,
                         onBackToHome = ::returnHomeAndClearPayment,
                         onBack = ::returnToQrScanner,
@@ -359,7 +509,8 @@ fun MainHomeShell(
                                         launchSingleTop = true
                                     }
                                 },
-                                onCompleted = {
+                                onCompleted = { txn ->
+                                    notifyPaymentCompleted(txn)
                                     tabNavController.navigate(ROUTE_PAYMENT_RESULT) {
                                         popUpTo(ROUTE_PAYMENT_PROCESSING) { inclusive = true }
                                         launchSingleTop = true
@@ -412,7 +563,8 @@ fun MainHomeShell(
                                         launchSingleTop = true
                                     }
                                 },
-                                onCompleted = {
+                                onCompleted = { txn ->
+                                    notifyPaymentCompleted(txn)
                                     tabNavController.navigate(ROUTE_PAYMENT_RESULT) {
                                         popUpTo(ROUTE_PAYMENT_PROCESSING) { inclusive = true }
                                         launchSingleTop = true
@@ -442,14 +594,19 @@ fun MainHomeShell(
                 )
             }
 
-            PlaceholderFeature.entries.forEach { feature ->
-                composable(feature.route) {
-                    ReusablePlaceholderFeatureScreen(
-                        feature = feature,
-                        onBack = { tabNavController.popBackStack() },
-                    )
+            PlaceholderFeature.entries
+                .filter {
+                    it != PlaceholderFeature.NOTIFICATIONS &&
+                        it != PlaceholderFeature.SETTINGS
                 }
-            }
+                .forEach { feature ->
+                    composable(feature.route) {
+                        ReusablePlaceholderFeatureScreen(
+                            feature = feature,
+                            onBack = { tabNavController.popBackStack() },
+                        )
+                    }
+                }
         }
     }
 }

@@ -355,7 +355,7 @@ fun PaymentConfirmationScreen(
                 Text(
                     text = "Cancel",
                     fontWeight = FontWeight.Bold,
-                    color = NavyPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
 

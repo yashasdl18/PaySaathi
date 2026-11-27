@@ -2,6 +2,7 @@ package com.paysaathi.app
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled

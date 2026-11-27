@@ -91,6 +91,7 @@ fun UpiPaymentPreviewScreen(
     highRiskAcknowledged: Boolean = false,
     acknowledgmentError: String? = null,
     onHighRiskAcknowledgedChange: (Boolean) -> Unit = {},
+    showSecurityPreCheckTips: Boolean = true,
 ) {
     val fixedAmountFormatted = if (hasFixedQrAmount) {
         when (val validated = PaymentAmountValidator.parseAndValidate(details.amount)) {
@@ -278,7 +279,7 @@ fun UpiPaymentPreviewScreen(
                                     Text(
                                         text = "₹ ",
                                         fontWeight = FontWeight.Bold,
-                                        color = NavyPrimary,
+                                        color = MaterialTheme.colorScheme.primary,
                                     )
                                 },
                                 isError = amountError != null,
@@ -335,7 +336,10 @@ fun UpiPaymentPreviewScreen(
             }
 
             // Phase 6: PaySathi QR Safety Check Section
-            QrSafetyCheckCard(safetyResult = safetyResult)
+            QrSafetyCheckCard(
+                safetyResult = safetyResult,
+                showPreCheckTips = showSecurityPreCheckTips,
+            )
 
             // High-Risk explicit acknowledgment gate (Phase 6 decision flow)
             if (safetyResult.riskLevel == QrRiskLevel.HIGH_RISK) {
@@ -474,7 +478,7 @@ fun UpiPaymentPreviewScreen(
                     Text(
                         text = "Back to Home",
                         fontWeight = FontWeight.Bold,
-                        color = NavyPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -487,6 +491,7 @@ fun UpiPaymentPreviewScreen(
 @Composable
 private fun QrSafetyCheckCard(
     safetyResult: QrSafetyResult,
+    showPreCheckTips: Boolean = true,
 ) {
     val (bgColor, borderColor, accentColor, textColor) = when (safetyResult.riskLevel) {
         QrRiskLevel.LOW_RISK_INDICATORS -> QuadColor(
@@ -609,26 +614,28 @@ private fun QrSafetyCheckCard(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = NavyPrimaryContainer.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            if (showPreCheckTips || safetyResult.riskLevel != QrRiskLevel.LOW_RISK_INDICATORS) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = NavyPrimaryContainer.copy(alpha = 0.75f),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "Recommended Action",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = NavyPrimary,
-                    )
-                    Text(
-                        text = safetyResult.recommendedAction,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NavyPrimary,
-                    )
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Recommended Action",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = NavyPrimary,
+                        )
+                        Text(
+                            text = safetyResult.recommendedAction,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NavyPrimary,
+                        )
+                    }
                 }
             }
 

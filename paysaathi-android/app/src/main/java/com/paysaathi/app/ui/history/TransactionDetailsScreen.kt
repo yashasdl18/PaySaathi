@@ -348,7 +348,7 @@ fun TransactionDetailsScreen(
                     .defaultMinSize(minHeight = 52.dp),
                 shape = RoundedCornerShape(16.dp),
             ) {
-                Text("Back to History", fontWeight = FontWeight.Bold, color = NavyPrimary)
+                Text("Back to History", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
 
             Spacer(modifier = Modifier.height(8.dp))

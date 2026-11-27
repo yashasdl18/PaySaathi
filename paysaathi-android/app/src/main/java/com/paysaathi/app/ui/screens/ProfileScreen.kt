@@ -49,7 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.paysaathi.app.BuildConfig
 import com.paysaathi.app.domain.model.UserAccount
+import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.validation.AuthValidator
 import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.AlertRedBg
@@ -70,6 +72,7 @@ fun ProfileScreen(
     onEditProfile: (fullName: String, email: String, onResult: (String?) -> Unit) -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenAbout: (() -> Unit)? = null,
 ) {
     var showEditDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
@@ -168,14 +171,25 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (user.isDemoAccount) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                    if (user.createdAtMillis > 0L) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Account Created: ${PaymentAmountValidator.formatTimestamp(user.createdAtMillis)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = TealAccentContainer,
                         ) {
                             Text(
-                                text = "Local Demo Account",
+                                text = if (user.isDemoAccount) "Local Demo Account" else "DEMO MODE — No Real Money",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TealAccent,
                                 fontWeight = FontWeight.Bold,
@@ -211,7 +225,7 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Rounded.Settings,
                         title = "Settings",
-                        subtitle = "App preferences & accessibility controls",
+                        subtitle = "Theme, alerts, safety tips & app preferences",
                         onClick = onOpenSettings,
                     )
                     HorizontalDivider()
@@ -225,8 +239,14 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Rounded.Info,
                         title = "About PaySathi",
-                        subtitle = "Version 1.0.0 · Offline Demo Safety Companion",
-                        onClick = { showAboutDialog = true },
+                        subtitle = "Version ${BuildConfig.VERSION_NAME} · Offline Demo Safety Companion",
+                        onClick = {
+                            if (onOpenAbout != null) {
+                                onOpenAbout()
+                            } else {
+                                showAboutDialog = true
+                            }
+                        },
                     )
                 }
             }

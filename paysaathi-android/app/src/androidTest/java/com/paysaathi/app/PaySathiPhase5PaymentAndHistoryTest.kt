@@ -3,6 +3,7 @@ package com.paysaathi.app
 import android.Manifest
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -128,9 +129,13 @@ class PaySathiPhase5PaymentAndHistoryTest {
         v1Helper.writableDatabase.close()
         v1Helper.close()
 
-        // Open v3 Room database using explicit MIGRATION_1_2 and MIGRATION_2_3 (non-destructive)
+        // Open v4 Room database using explicit MIGRATION_1_2, MIGRATION_2_3, and MIGRATION_3_4 (non-destructive)
         val migratedDb = Room.databaseBuilder(context, PaySathiDatabase::class.java, dbName)
-            .addMigrations(PaySathiDatabase.MIGRATION_1_2, PaySathiDatabase.MIGRATION_2_3)
+            .addMigrations(
+                PaySathiDatabase.MIGRATION_1_2,
+                PaySathiDatabase.MIGRATION_2_3,
+                PaySathiDatabase.MIGRATION_3_4,
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -153,7 +158,11 @@ class PaySathiPhase5PaymentAndHistoryTest {
 
         // Reopen database simulating full app restart
         val reopenedDb = Room.databaseBuilder(context, PaySathiDatabase::class.java, dbName)
-            .addMigrations(PaySathiDatabase.MIGRATION_1_2, PaySathiDatabase.MIGRATION_2_3)
+            .addMigrations(
+                PaySathiDatabase.MIGRATION_1_2,
+                PaySathiDatabase.MIGRATION_2_3,
+                PaySathiDatabase.MIGRATION_3_4,
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -252,7 +261,11 @@ class PaySathiPhase5PaymentAndHistoryTest {
         v2Helper.close()
 
         val migratedDb = Room.databaseBuilder(context, PaySathiDatabase::class.java, dbName)
-            .addMigrations(PaySathiDatabase.MIGRATION_1_2, PaySathiDatabase.MIGRATION_2_3)
+            .addMigrations(
+                PaySathiDatabase.MIGRATION_1_2,
+                PaySathiDatabase.MIGRATION_2_3,
+                PaySathiDatabase.MIGRATION_3_4,
+            )
             .allowMainThreadQueries()
             .build()
 

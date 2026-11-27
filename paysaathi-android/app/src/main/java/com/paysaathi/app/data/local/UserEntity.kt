@@ -28,4 +28,5 @@ fun UserEntity.toDomainModel(): UserAccount = UserAccount(
     mobileNumber = mobileNumber,
     email = email,
     isDemoAccount = isDemoAccount,
+    createdAtMillis = createdAtMillis,
 )

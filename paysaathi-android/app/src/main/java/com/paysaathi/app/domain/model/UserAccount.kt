@@ -10,6 +10,7 @@ data class UserAccount(
     val mobileNumber: String,
     val email: String,
     val isDemoAccount: Boolean = false,
+    val createdAtMillis: Long = 0L,
 )
 
 sealed interface AuthResult<out T> {

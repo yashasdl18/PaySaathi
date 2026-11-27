@@ -52,11 +52,14 @@ class PaySathiPhase3DashboardNavTest {
         composeTestRule.onNodeWithText("Safety Guides Available").assertIsDisplayed()
         composeTestRule.onNodeWithText("DEMO MODE").assertIsDisplayed()
 
-        // Notification icon opens dedicated Notifications placeholder and returns cleanly
+        // Notification icon opens dedicated NotificationsScreen and returns cleanly
         composeTestRule.onNodeWithContentDescription("Notifications").performClick()
-        composeTestRule.onNodeWithText(PlaceholderFeature.NOTIFICATIONS.description).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Coming Soon").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Go Back").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Notifications").assertIsDisplayed()
+        composeTestRule.waitUntil(timeoutMillis = 3_000) {
+            composeTestRule.onAllNodesWithText("Security Tip").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Security Tip").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
 
         // View Security Center button switches to Security tab
         composeTestRule.onNodeWithText("View Security Center").performClick()
@@ -105,13 +108,15 @@ class PaySathiPhase3DashboardNavTest {
         composeTestRule.onNodeWithText("Simulated Success").performClick()
         composeTestRule.onNodeWithText("Your transactions will appear here.").assertIsDisplayed()
 
-        // Profile tab shows persisted details and Settings opens dedicated placeholder
+        // Profile tab shows persisted details and Settings opens real SettingsScreen
         composeTestRule.onNodeWithText("Profile").performClick()
         composeTestRule.onNodeWithText("Ramesh Kumar").assertIsDisplayed()
         composeTestRule.onNodeWithText("ramesh@example.com").assertIsDisplayed()
         composeTestRule.onNodeWithText("Settings").performClick()
-        composeTestRule.onNodeWithText(PlaceholderFeature.SETTINGS.description).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Coming Soon").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Go Back").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Theme Mode").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Logout").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.onNodeWithText("Ramesh Kumar").assertIsDisplayed()
     }
 }
