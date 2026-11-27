@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PaySaathi</string>
+    <string name="tagline">AI Payment Safety Companion</string>
+    <string name="welcome_prefix">Namaste</string>
+    <string name="dashboard_subtitle">Check carefully before you pay. PaySaathi never asks for your OTP or UPI PIN.</string>
+    <string name="ask_saathi">Talk to Saathi</string>
+    <string name="saathi_hint">Tap to ask by voice: "Should I send this money?"</string>
+    <string name="scan_pay">Scan &amp; Pay</string>
+    <string name="scan_pay_sub">Inspect UPI QR safely</string>
+    <string name="check_safety">Check Safety</string>
+    <string name="check_safety_sub">Pay Guard &amp; pressure check</string>
+    <string name="send_money">Send Money</string>
+    <string name="send_money_sub">Guided demo flow</string>
+    <string name="explain_message">Explain Message</string>
+    <string name="explain_message_sub">SMS, WhatsApp &amp; OCR</string>
+    <string name="scam_awareness">Scam Gym</string>
+    <string name="scam_awareness_sub">Practise with fake money</string>
+    <string name="safety_kit">Safety Kit</string>
+    <string name="safety_kit_sub">7-step recovery checklist</string>
+    <string name="fraud_reporting">Report Fraud</string>
+    <string name="fraud_reporting_sub">Community warnings</string>
+    <string name="emergency_help">1930 Emergency</string>
+    <string name="family_circle">Family Safety Circle</string>
+    <string name="scam_radar">Scam Alert Radar</string>
+    <string name="digital_safety_score">Digital Safety Score</string>
+    <string name="guided_emergency_mode">I Suspect Fraud — Guided Emergency Mode</string>
+    <string name="safety_promise">PaySaathi never asks for OTP, UPI PIN, or bank passwords, and never promises a payment is 100% risk-free.</string>
+</resources>

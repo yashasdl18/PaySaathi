@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PaySaathi</string>
+    <string name="tagline">AI ಪಾವತಿ ಸುರಕ್ಷತಾ ಸಹಾಯಕ</string>
+    <string name="welcome_prefix">ನಮಸ್ಕಾರ</string>
+    <string name="dashboard_subtitle">ಹಣ ಕಳುಹಿಸುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ. PaySaathi ಎಂದಿಗೂ OTP ಅಥವಾ UPI PIN ಕೇಳುವುದಿಲ್ಲ.</string>
+    <string name="ask_saathi">ಸಾಥಿ ಜೊತೆ ಮಾತನಾಡಿ</string>
+    <string name="saathi_hint">ಮಾತನಾಡಿ ಕೇಳಿ: "ನಾನು ಈ ಹಣವನ್ನು ಕಳುಹಿಸಬಹುದೇ?"</string>
+    <string name="scan_pay">ಸ್ಕ್ಯಾನ್ ಮತ್ತು ಪೇ</string>
+    <string name="scan_pay_sub">UPI QR ಸುರಕ್ಷಿತವಾಗಿ ಪರಿಶೀಲಿಸಿ</string>
+    <string name="check_safety">ಸುರಕ್ಷತೆ ಪರಿಶೀಲಿಸಿ</string>
+    <string name="check_safety_sub">ಪೇ ಗಾರ್ಡ್ ಮತ್ತು ಒತ್ತಡ ತಪಾಸಣೆ</string>
+    <string name="send_money">ಹಣ ಕಳುಹಿಸಿ</string>
+    <string name="send_money_sub">ಸುರಕ್ಷಿತ ಡೆಮೊ ಹಂತಗಳು</string>
+    <string name="explain_message">ಸಂದೇಶ ವಿವರಿಸಿ</string>
+    <string name="explain_message_sub">SMS, WhatsApp ಮತ್ತು OCR</string>
+    <string name="scam_awareness">ಸ್ಕ್ಯಾಮ್ ಅಭ್ಯಾಸ</string>
+    <string name="scam_awareness_sub">ನಕಲಿ ಹಣದಿಂದ ಅಭ್ಯಾಸ</string>
+    <string name="safety_kit">ಸುರಕ್ಷತಾ ಕಿಟ್</string>
+    <string name="safety_kit_sub">7-ಹಂತದ ಸಹಾಯ ಪಟ್ಟಿ</string>
+    <string name="fraud_reporting">ವಂಚನೆ ವರದಿ</string>
+    <string name="fraud_reporting_sub">ಸಮುದಾಯ ಎಚ್ಚರಿಕೆಗಳು</string>
+    <string name="emergency_help">1930 ತುರ್ತು</string>
+    <string name="family_circle">ಕುಟುಂಬ ಸುರಕ್ಷತಾ ವಲಯ</string>
+    <string name="scam_radar">ಸ್ಕ್ಯಾಮ್ ಎಚ್ಚರಿಕೆ ರೇಡಾರ್</string>
+    <string name="digital_safety_score">ಡಿಜಿಟಲ್ ಸುರಕ್ಷತಾ ಅಂಕ</string>
+    <string name="guided_emergency_mode">ವಂಚನೆ ಅನುಮಾನ — ತುರ್ತು ಮೋಡ್</string>
+    <string name="safety_promise">PaySaathi ಎಂದಿಗೂ OTP, UPI PIN ಅಥವಾ ಬ್ಯಾಂಕ್ ಪಾಸ್‌ವರ್ಡ್ ಕೇಳುವುದಿಲ್ಲ.</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PaySaathi</string>
+    <string name="tagline">AI भुगतान सुरक्षा सहायक</string>
+    <string name="welcome_prefix">नमस्ते</string>
+    <string name="dashboard_subtitle">पैसे भेजने से पहले जांचें। PaySaathi कभी OTP या UPI PIN नहीं मांगता।</string>
+    <string name="ask_saathi">साथी से बात करें</string>
+    <string name="saathi_hint">बोलकर पूछें: "क्या मुझे यह पैसे भेजने चाहिए?"</string>
+    <string name="scan_pay">स्कैन और पे</string>
+    <string name="scan_pay_sub">UPI QR सुरक्षित जांचें</string>
+    <string name="check_safety">सुरक्षा जांचें</string>
+    <string name="check_safety_sub">पे गार्ड और दबाव जांच</string>
+    <string name="send_money">पैसे भेजें</string>
+    <string name="send_money_sub">सुरक्षित डेमो प्रक्रिया</string>
+    <string name="explain_message">संदेश समझें</string>
+    <string name="explain_message_sub">SMS, WhatsApp और OCR</string>
+    <string name="scam_awareness">स्कैम अभ्यास</string>
+    <string name="scam_awareness_sub">नकली पैसों से अभ्यास</string>
+    <string name="safety_kit">सुरक्षा किट</string>
+    <string name="safety_kit_sub">7-कदम मदद सूची</string>
+    <string name="fraud_reporting">धोखाधड़ी रिपोर्ट</string>
+    <string name="fraud_reporting_sub">समुदाय चेतावनी</string>
+    <string name="emergency_help">1930 आपातकाल</string>
+    <string name="family_circle">परिवार सुरक्षा घेरा</string>
+    <string name="scam_radar">स्कैम अलर्ट रडार</string>
+    <string name="digital_safety_score">डिजिटल सुरक्षा स्कोर</string>
+    <string name="guided_emergency_mode">धोखाधड़ी का संदेह — आपातकालीन मोड</string>
+    <string name="safety_promise">PaySaathi कभी OTP, UPI PIN या बैंक पासवर्ड नहीं मांगता और न ही 100% सुरक्षा की गारंटी देता है।</string>
+</resources>
