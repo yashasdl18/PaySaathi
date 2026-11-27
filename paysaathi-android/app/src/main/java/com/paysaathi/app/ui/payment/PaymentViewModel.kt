@@ -13,6 +13,7 @@ import com.paysaathi.app.domain.safety.QrRiskLevel
 import com.paysaathi.app.domain.safety.QrSafetyAnalyzer
 import com.paysaathi.app.domain.safety.QrSafetyResult
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
+import com.paysaathi.app.domain.upi.UpiQrParser
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,19 +29,57 @@ enum class PaymentStep {
     RESULT,
 }
 
+/**
+ * Snapshot binding a user's high-risk acknowledgment strictly to the exact recipient, note,
+ * amount, and safety evaluation that were visible when they checked the box.
+ */
+data class DraftSafetySignature(
+    val payeeUpiId: String,
+    val payeeName: String?,
+    val transactionNote: String?,
+    val currency: String,
+    val amountPaise: Long?,
+    val riskLevel: QrRiskLevel,
+    val riskScore: Int,
+)
+
 data class PaymentDraft(
     val qrDetails: UpiPaymentDetails,
     val hasFixedQrAmount: Boolean,
     val amountInput: String,
     val amountError: String? = null,
+    val draftError: String? = null,
     val validatedAmountPaise: Long? = null,
     val simulateFailure: Boolean = false,
     val safetyResult: QrSafetyResult = QrSafetyAnalyzer.analyze(qrDetails, validatedAmountPaise),
     val highRiskAcknowledged: Boolean = false,
+    val acknowledgedSignature: DraftSafetySignature? = null,
     val acknowledgmentError: String? = null,
 ) {
     val formattedAmountOrEmpty: String
         get() = validatedAmountPaise?.let { PaymentAmountValidator.formatInr(it) }.orEmpty()
+
+    fun expectedSafetySignature(
+        evaluatedSafety: QrSafetyResult = safetyResult,
+        evaluatedAmountPaise: Long? = validatedAmountPaise,
+    ): DraftSafetySignature = DraftSafetySignature(
+        payeeUpiId = qrDetails.payeeUpiId.trim(),
+        payeeName = qrDetails.payeeName?.trim(),
+        transactionNote = qrDetails.transactionNote?.trim(),
+        currency = qrDetails.currency.trim().uppercase(),
+        amountPaise = evaluatedAmountPaise,
+        riskLevel = evaluatedSafety.riskLevel,
+        riskScore = evaluatedSafety.riskScore,
+    )
+
+    fun isHighRiskAcknowledgmentValidFor(
+        evaluatedSafety: QrSafetyResult,
+        evaluatedAmountPaise: Long?,
+    ): Boolean {
+        if (evaluatedSafety.riskLevel != QrRiskLevel.HIGH_RISK) return true
+        return highRiskAcknowledged &&
+            acknowledgedSignature == expectedSafetySignature(evaluatedSafety, evaluatedAmountPaise)
+    }
 }
 
 data class PaymentFlowUiState(
@@ -79,10 +118,12 @@ class PaymentViewModel(
             hasFixedQrAmount = validQrAmount != null,
             amountInput = validQrAmount?.decimalString.orEmpty(),
             amountError = null,
+            draftError = null,
             validatedAmountPaise = initialAmountPaise,
             simulateFailure = false,
             safetyResult = initialSafety,
             highRiskAcknowledged = false,
+            acknowledgedSignature = null,
             acknowledgmentError = null,
         )
 
@@ -94,28 +135,40 @@ class PaymentViewModel(
         )
     }
 
+    /**
+     * Replaces recipient/QR details on an active draft while strictly clearing any prior
+     * high-risk acknowledgment and recalculating the offline safety analysis.
+     */
+    fun updateQrDetails(details: UpiPaymentDetails) {
+        if (_uiState.value.isProcessing) return
+        startFromScannedQr(details)
+    }
+
     fun onAmountInputChanged(rawAmount: String) {
         _uiState.update { state ->
             val currentDraft = state.draft ?: return@update state
-            if (currentDraft.hasFixedQrAmount) return@update state
+            if (currentDraft.hasFixedQrAmount || state.isProcessing) return@update state
 
-            val parsedAmount = (PaymentAmountValidator.parseAndValidate(rawAmount) as? AmountValidationResult.Valid)
-                ?.amountPaise
+            val parsedAmount =
+                (PaymentAmountValidator.parseAndValidate(rawAmount) as? AmountValidationResult.Valid)
+                    ?.amountPaise
             val updatedSafety = QrSafetyAnalyzer.analyze(
                 details = currentDraft.qrDetails,
                 enteredAmountPaise = parsedAmount,
             )
 
+            // CRITICAL SECURITY FIX (Phase 7): Always reset high-risk acknowledgment whenever amount edits,
+            // even if the risk level remains HIGH_RISK.
             state.copy(
+                step = PaymentStep.PREVIEW,
                 draft = currentDraft.copy(
                     amountInput = rawAmount,
                     amountError = null,
+                    draftError = null,
+                    validatedAmountPaise = parsedAmount,
                     safetyResult = updatedSafety,
-                    highRiskAcknowledged = if (updatedSafety.riskLevel == QrRiskLevel.HIGH_RISK) {
-                        currentDraft.highRiskAcknowledged
-                    } else {
-                        false
-                    },
+                    highRiskAcknowledged = false,
+                    acknowledgedSignature = null,
                     acknowledgmentError = null,
                 ),
             )
@@ -125,9 +178,36 @@ class PaymentViewModel(
     fun setHighRiskAcknowledged(acknowledged: Boolean) {
         _uiState.update { state ->
             val currentDraft = state.draft ?: return@update state
+            if (state.isProcessing) return@update state
+
+            val parsedAmount = if (currentDraft.hasFixedQrAmount) {
+                (PaymentAmountValidator.parseAndValidate(currentDraft.qrDetails.amount) as? AmountValidationResult.Valid)
+                    ?.amountPaise
+            } else {
+                (PaymentAmountValidator.parseAndValidate(currentDraft.amountInput) as? AmountValidationResult.Valid)
+                    ?.amountPaise
+            }
+            val latestSafety = QrSafetyAnalyzer.analyze(
+                details = currentDraft.qrDetails,
+                enteredAmountPaise = parsedAmount,
+            )
+
+            val shouldBindAck = acknowledged && latestSafety.riskLevel == QrRiskLevel.HIGH_RISK
+            val signature = if (shouldBindAck) {
+                currentDraft.expectedSafetySignature(
+                    evaluatedSafety = latestSafety,
+                    evaluatedAmountPaise = parsedAmount,
+                )
+            } else {
+                null
+            }
+
             state.copy(
                 draft = currentDraft.copy(
-                    highRiskAcknowledged = acknowledged,
+                    validatedAmountPaise = parsedAmount,
+                    safetyResult = latestSafety,
+                    highRiskAcknowledged = shouldBindAck,
+                    acknowledgedSignature = signature,
                     acknowledgmentError = null,
                 ),
             )
@@ -135,26 +215,66 @@ class PaymentViewModel(
     }
 
     fun proceedToConfirmation(): Boolean {
-        val currentDraft = _uiState.value.draft ?: return false
+        val currentState = _uiState.value
+        if (currentState.isProcessing) return false
+        val currentDraft = currentState.draft ?: return false
 
-        return when (val result = PaymentAmountValidator.parseAndValidate(currentDraft.amountInput)) {
+        // 1. Revalidate recipient UPI information
+        if (!UpiQrParser.isValidUpiId(currentDraft.qrDetails.payeeUpiId)) {
+            val evaluatedSafety = QrSafetyAnalyzer.analyze(
+                details = currentDraft.qrDetails,
+                enteredAmountPaise = null,
+            )
+            _uiState.update { state ->
+                val draft = state.draft ?: return@update state
+                state.copy(
+                    step = PaymentStep.PREVIEW,
+                    draft = draft.copy(
+                        draftError = "Recipient UPI ID is invalid. Scan a valid UPI QR code before continuing.",
+                        validatedAmountPaise = null,
+                        safetyResult = evaluatedSafety,
+                        highRiskAcknowledged = false,
+                        acknowledgedSignature = null,
+                    ),
+                )
+            }
+            return false
+        }
+
+        // 2. Revalidate payment amount using BigDecimal paise conversion
+        val rawAmountToValidate = if (currentDraft.hasFixedQrAmount) {
+            currentDraft.qrDetails.amount
+        } else {
+            currentDraft.amountInput
+        }
+
+        return when (val result = PaymentAmountValidator.parseAndValidate(rawAmountToValidate)) {
             is AmountValidationResult.Valid -> {
+                // 3. Recalculate safety analysis using latest recipient, note, and validated amount
                 val evaluatedSafety = QrSafetyAnalyzer.analyze(
                     details = currentDraft.qrDetails,
                     enteredAmountPaise = result.amountPaise,
                 )
 
-                if (evaluatedSafety.riskLevel == QrRiskLevel.HIGH_RISK && !currentDraft.highRiskAcknowledged) {
+                // 4. Verify high-risk acknowledgment belongs strictly to this exact draft snapshot
+                if (
+                    evaluatedSafety.riskLevel == QrRiskLevel.HIGH_RISK &&
+                    !currentDraft.isHighRiskAcknowledgmentValidFor(evaluatedSafety, result.amountPaise)
+                ) {
                     _uiState.update { state ->
                         val draft = state.draft ?: return@update state
                         state.copy(
+                            step = PaymentStep.PREVIEW,
                             draft = draft.copy(
                                 amountInput = result.decimalString,
                                 amountError = null,
+                                draftError = null,
                                 validatedAmountPaise = result.amountPaise,
                                 safetyResult = evaluatedSafety,
+                                highRiskAcknowledged = false,
+                                acknowledgedSignature = null,
                                 acknowledgmentError =
-                                    "Please confirm that you understand the high-risk warnings before continuing.",
+                                    "Please confirm that you understand the high-risk warnings for this amount before continuing.",
                             ),
                         )
                     }
@@ -168,6 +288,7 @@ class PaymentViewModel(
                         draft = draft.copy(
                             amountInput = result.decimalString,
                             amountError = null,
+                            draftError = null,
                             validatedAmountPaise = result.amountPaise,
                             safetyResult = evaluatedSafety,
                             acknowledgmentError = null,
@@ -179,12 +300,20 @@ class PaymentViewModel(
             }
 
             is AmountValidationResult.Invalid -> {
+                val evaluatedSafety = QrSafetyAnalyzer.analyze(
+                    details = currentDraft.qrDetails,
+                    enteredAmountPaise = null,
+                )
                 _uiState.update { state ->
                     val draft = state.draft ?: return@update state
                     state.copy(
+                        step = PaymentStep.PREVIEW,
                         draft = draft.copy(
                             amountError = result.message,
                             validatedAmountPaise = null,
+                            safetyResult = evaluatedSafety,
+                            highRiskAcknowledged = false,
+                            acknowledgedSignature = null,
                         ),
                     )
                 }
@@ -195,7 +324,7 @@ class PaymentViewModel(
 
     fun setSimulateFailure(enabled: Boolean) {
         _uiState.update { state ->
-            if (state.step != PaymentStep.CONFIRMATION) return@update state
+            if (state.step != PaymentStep.CONFIRMATION || state.isProcessing) return@update state
             val draft = state.draft ?: return@update state
             state.copy(draft = draft.copy(simulateFailure = enabled))
         }
@@ -208,6 +337,7 @@ class PaymentViewModel(
             state.copy(
                 step = PaymentStep.PREVIEW,
                 draft = draft.copy(simulateFailure = false),
+                processingError = null,
             )
         }
     }
@@ -219,21 +349,85 @@ class PaymentViewModel(
         if (!processingLock.compareAndSet(false, true)) return
 
         val currentState = _uiState.value
-        if (currentState.step == PaymentStep.PROCESSING) {
+        if (currentState.step != PaymentStep.CONFIRMATION) {
             processingLock.set(false)
             return
         }
 
         val currentDraft = currentState.draft
-        val amountPaise = currentDraft?.validatedAmountPaise
-        if (currentDraft == null || amountPaise == null || amountPaise <= 0L) {
+        if (currentDraft == null || !UpiQrParser.isValidUpiId(currentDraft.qrDetails.payeeUpiId)) {
+            _uiState.update { state ->
+                val draft = state.draft
+                state.copy(
+                    step = PaymentStep.PREVIEW,
+                    draft = draft?.copy(
+                        draftError = "Invalid recipient details. Please scan the QR code again.",
+                        highRiskAcknowledged = false,
+                        acknowledgedSignature = null,
+                    ),
+                )
+            }
             processingLock.set(false)
             return
         }
 
-        _uiState.update {
-            it.copy(
+        val amountCheck = PaymentAmountValidator.parseAndValidate(
+            if (currentDraft.hasFixedQrAmount) currentDraft.qrDetails.amount else currentDraft.amountInput
+        )
+        if (amountCheck !is AmountValidationResult.Valid) {
+            val invalidMsg = (amountCheck as? AmountValidationResult.Invalid)?.message
+                ?: "Please enter a valid payment amount."
+            _uiState.update { state ->
+                val draft = state.draft ?: return@update state
+                state.copy(
+                    step = PaymentStep.PREVIEW,
+                    draft = draft.copy(
+                        amountError = invalidMsg,
+                        validatedAmountPaise = null,
+                        highRiskAcknowledged = false,
+                        acknowledgedSignature = null,
+                    ),
+                )
+            }
+            processingLock.set(false)
+            return
+        }
+
+        // Recompute safety result and re-verify acknowledgment right before recording simulation
+        val latestSafety = QrSafetyAnalyzer.analyze(
+            details = currentDraft.qrDetails,
+            enteredAmountPaise = amountCheck.amountPaise,
+        )
+        if (
+            latestSafety.riskLevel == QrRiskLevel.HIGH_RISK &&
+            !currentDraft.isHighRiskAcknowledgmentValidFor(latestSafety, amountCheck.amountPaise)
+        ) {
+            _uiState.update { state ->
+                val draft = state.draft ?: return@update state
+                state.copy(
+                    step = PaymentStep.PREVIEW,
+                    draft = draft.copy(
+                        validatedAmountPaise = amountCheck.amountPaise,
+                        safetyResult = latestSafety,
+                        highRiskAcknowledged = false,
+                        acknowledgedSignature = null,
+                        acknowledgmentError =
+                            "Please review and acknowledge the updated high-risk warnings before continuing.",
+                    ),
+                )
+            }
+            processingLock.set(false)
+            return
+        }
+
+        _uiState.update { state ->
+            val draft = state.draft ?: return@update state
+            state.copy(
                 step = PaymentStep.PROCESSING,
+                draft = draft.copy(
+                    validatedAmountPaise = amountCheck.amountPaise,
+                    safetyResult = latestSafety,
+                ),
                 processingError = null,
             )
         }
@@ -244,15 +438,15 @@ class PaymentViewModel(
                 val request = SimulatedPaymentRequest(
                     recipientName = currentDraft.qrDetails.payeeName,
                     recipientUpiId = currentDraft.qrDetails.payeeUpiId,
-                    amountPaise = amountPaise,
+                    amountPaise = amountCheck.amountPaise,
                     currency = currentDraft.qrDetails.currency,
                     transactionNote = currentDraft.qrDetails.transactionNote,
                     merchantCode = currentDraft.qrDetails.merchantCode,
                     qrTransactionRef = currentDraft.qrDetails.transactionRef,
                     simulateFailure = currentDraft.simulateFailure,
-                    safetyRiskLevel = currentDraft.safetyResult.riskLevel,
-                    safetyRiskScore = currentDraft.safetyResult.riskScore,
-                    safetyWarningSummary = currentDraft.safetyResult.warningSummary,
+                    safetyRiskLevel = latestSafety.riskLevel,
+                    safetyRiskScore = latestSafety.riskScore,
+                    safetyWarningSummary = latestSafety.warningSummary,
                 )
 
                 val transaction = transactionRepository.simulateAndRecordPayment(
@@ -260,9 +454,13 @@ class PaymentViewModel(
                     processingDelayMillis = simulationDelayMillis,
                 )
 
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         step = PaymentStep.RESULT,
+                        draft = state.draft?.copy(
+                            highRiskAcknowledged = false,
+                            acknowledgedSignature = null,
+                        ),
                         lastResultTransaction = transaction,
                         processingError = null,
                     )
@@ -284,16 +482,72 @@ class PaymentViewModel(
     fun retryAfterFailure(
         onStartProcessing: () -> Unit = {},
         onCompleted: (SimulatedTransaction) -> Unit = {},
+        onRequireReverification: () -> Unit = {},
     ) {
+        if (processingLock.get()) return
         val currentState = _uiState.value
+        if (currentState.step != PaymentStep.RESULT) return
         val lastResult = currentState.lastResultTransaction
         if (lastResult?.status != SimulatedTransactionStatus.SIMULATED_FAILED) return
+
+        val currentDraft = currentState.draft ?: return
+        val amountCheck = PaymentAmountValidator.parseAndValidate(
+            if (currentDraft.hasFixedQrAmount) currentDraft.qrDetails.amount else currentDraft.amountInput
+        )
+        if (amountCheck !is AmountValidationResult.Valid || !UpiQrParser.isValidUpiId(currentDraft.qrDetails.payeeUpiId)) {
+            _uiState.update { state ->
+                val draft = state.draft ?: return@update state
+                state.copy(
+                    step = PaymentStep.PREVIEW,
+                    draft = draft.copy(
+                        simulateFailure = false,
+                        highRiskAcknowledged = false,
+                        acknowledgedSignature = null,
+                        draftError = "Please re-verify recipient and amount before retrying.",
+                    ),
+                    processingError = null,
+                )
+            }
+            onRequireReverification()
+            return
+        }
+
+        val latestSafety = QrSafetyAnalyzer.analyze(
+            details = currentDraft.qrDetails,
+            enteredAmountPaise = amountCheck.amountPaise,
+        )
+        if (
+            latestSafety.riskLevel == QrRiskLevel.HIGH_RISK &&
+            !currentDraft.isHighRiskAcknowledgmentValidFor(latestSafety, amountCheck.amountPaise)
+        ) {
+            _uiState.update { state ->
+                val draft = state.draft ?: return@update state
+                state.copy(
+                    step = PaymentStep.PREVIEW,
+                    draft = draft.copy(
+                        simulateFailure = false,
+                        validatedAmountPaise = amountCheck.amountPaise,
+                        safetyResult = latestSafety,
+                        highRiskAcknowledged = false,
+                        acknowledgedSignature = null,
+                        acknowledgmentError = "Please acknowledge the high-risk warning again before retrying.",
+                    ),
+                    processingError = null,
+                )
+            }
+            onRequireReverification()
+            return
+        }
 
         _uiState.update { state ->
             val draft = state.draft ?: return@update state
             state.copy(
                 step = PaymentStep.CONFIRMATION,
-                draft = draft.copy(simulateFailure = false),
+                draft = draft.copy(
+                    simulateFailure = false,
+                    validatedAmountPaise = amountCheck.amountPaise,
+                    safetyResult = latestSafety,
+                ),
                 processingError = null,
             )
         }

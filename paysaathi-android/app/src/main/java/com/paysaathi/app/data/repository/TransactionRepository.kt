@@ -3,6 +3,7 @@ package com.paysaathi.app.data.repository
 import com.paysaathi.app.data.local.SimulatedTransactionDao
 import com.paysaathi.app.data.local.toDomainModel
 import com.paysaathi.app.data.local.toEntity
+import com.paysaathi.app.domain.model.DashboardTransactionStats
 import com.paysaathi.app.domain.model.SimulatedPaymentRequest
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
@@ -30,6 +31,23 @@ class TransactionRepository(
     fun observeAllTransactions(): Flow<List<SimulatedTransaction>> =
         transactionDao.observeAllTransactions().map { entities ->
             entities.map { it.toDomainModel() }
+        }
+
+    fun observeDashboardStats(recentLimit: Int = 3): Flow<DashboardTransactionStats> =
+        observeAllTransactions().map { transactions ->
+            val successfulTxns = transactions.filter {
+                it.status == SimulatedTransactionStatus.SIMULATED_SUCCESS && it.amountPaise > 0L
+            }
+            val failedCount = transactions.count {
+                it.status == SimulatedTransactionStatus.SIMULATED_FAILED
+            }
+            DashboardTransactionStats(
+                totalCount = transactions.size,
+                successCount = successfulTxns.size,
+                failedCount = failedCount,
+                successfulTotalPaise = successfulTxns.sumOf { it.amountPaise },
+                recentTransactions = transactions.take(recentLimit),
+            )
         }
 
     fun observeTransactionsByStatus(status: SimulatedTransactionStatus): Flow<List<SimulatedTransaction>> =

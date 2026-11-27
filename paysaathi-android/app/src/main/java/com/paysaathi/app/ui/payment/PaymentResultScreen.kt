@@ -215,6 +215,12 @@ fun PaymentResultScreen(
                         label = "Payment Method",
                         value = transaction.paymentMethod,
                     )
+                    if (transaction.safetyRiskLevel != null) {
+                        ResultDetailRow(
+                            label = "QR Safety Check",
+                            value = "${transaction.safetyRiskLevel.displayLabel} (${transaction.safetyRiskScore ?: 0}/100)",
+                        )
+                    }
                     if (transaction.transactionNote != null) {
                         ResultDetailRow(
                             label = "Note",

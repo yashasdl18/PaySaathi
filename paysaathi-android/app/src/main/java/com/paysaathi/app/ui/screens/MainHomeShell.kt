@@ -40,6 +40,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.paysaathi.app.data.local.PaySathiDatabase
 import com.paysaathi.app.data.repository.TransactionRepository
+import com.paysaathi.app.domain.model.DashboardTransactionStats
 import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.ui.history.HistoryViewModel
 import com.paysaathi.app.ui.history.TransactionDetailsScreen
@@ -118,6 +119,9 @@ fun MainHomeShell(
 
     val paymentUiState by paymentViewModel.uiState.collectAsStateWithLifecycle()
     val historyUiState by historyViewModel.uiState.collectAsStateWithLifecycle()
+    val dashboardStats by remember(resolvedRepository) {
+        resolvedRepository.observeDashboardStats()
+    }.collectAsStateWithLifecycle(initialValue = DashboardTransactionStats())
 
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -242,6 +246,12 @@ fun MainHomeShell(
                     onHistoryShortcutClick = { navigateToTab(BottomTab.HISTORY) },
                     onOpenQrScanner = ::openQrScanner,
                     onOpenPlaceholderFeature = ::openPlaceholderFeature,
+                    dashboardStats = dashboardStats,
+                    onTransactionClick = { txnId ->
+                        tabNavController.navigate(transactionDetailsRoute(txnId)) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable(BottomTab.SECURITY.route) {
@@ -255,6 +265,7 @@ fun MainHomeShell(
                     uiState = historyUiState,
                     onSearchQueryChange = historyViewModel::onSearchQueryChange,
                     onStatusFilterChange = historyViewModel::onStatusFilterChange,
+                    onRiskFilterChange = historyViewModel::onRiskFilterChange,
                     onClearFilters = historyViewModel::clearFilters,
                     onRefresh = historyViewModel::refresh,
                     onTransactionClick = { txnId ->
@@ -313,6 +324,7 @@ fun MainHomeShell(
                                 }
                             }
                         },
+                        draftError = draft.draftError,
                         safetyResult = draft.safetyResult,
                         highRiskAcknowledged = draft.highRiskAcknowledged,
                         acknowledgmentError = draft.acknowledgmentError,
@@ -405,6 +417,9 @@ fun MainHomeShell(
                                         popUpTo(ROUTE_PAYMENT_PROCESSING) { inclusive = true }
                                         launchSingleTop = true
                                     }
+                                },
+                                onRequireReverification = {
+                                    tabNavController.popBackStack(ROUTE_UPI_PREVIEW, inclusive = false)
                                 },
                             )
                         },

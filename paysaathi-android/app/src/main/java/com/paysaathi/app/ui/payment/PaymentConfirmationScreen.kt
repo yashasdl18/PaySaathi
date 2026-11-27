@@ -155,6 +155,14 @@ fun PaymentConfirmationScreen(
                             fontWeight = FontWeight.ExtraBold,
                             color = warnColor,
                         )
+                        if (draft.safetyResult.warnings.isNotEmpty()) {
+                            Text(
+                                text = "Flagged: ${draft.safetyResult.warningSummary}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = warnColor,
+                            )
+                        }
                         Text(
                             text = draft.safetyResult.recommendedAction,
                             style = MaterialTheme.typography.bodyMedium,
@@ -330,7 +338,7 @@ fun PaymentConfirmationScreen(
                 ),
             ) {
                 Text(
-                    text = "Confirm Payment",
+                    text = if (isProcessing) "Processing Demo Payment..." else "Confirm Payment",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )

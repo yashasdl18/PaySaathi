@@ -86,6 +86,7 @@ fun UpiPaymentPreviewScreen(
     amountError: String? = null,
     onAmountChange: (String) -> Unit = {},
     onReviewAndPay: () -> Unit = {},
+    draftError: String? = null,
     safetyResult: QrSafetyResult = QrSafetyAnalyzer.analyze(details),
     highRiskAcknowledged: Boolean = false,
     acknowledgmentError: String? = null,
@@ -125,6 +126,22 @@ fun UpiPaymentPreviewScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (draftError != null) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = AlertRedBg),
+                    border = BorderStroke(1.5.dp, AlertRedBorder),
+                ) {
+                    Text(
+                        text = draftError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = AlertRed,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+
             // Prominent Independent Verification Warning
             Card(
                 shape = RoundedCornerShape(18.dp),

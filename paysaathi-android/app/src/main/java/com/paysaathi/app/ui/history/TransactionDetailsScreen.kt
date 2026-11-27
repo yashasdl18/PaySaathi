@@ -43,10 +43,12 @@ import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
+import com.paysaathi.app.domain.safety.QrSafetyAnalyzer
 import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.AlertRedBg
 import com.paysaathi.app.ui.theme.AlertRedBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
+import com.paysaathi.app.ui.theme.NavyPrimaryContainer
 import com.paysaathi.app.ui.theme.SafeEmerald
 import com.paysaathi.app.ui.theme.SafeEmeraldBg
 import com.paysaathi.app.ui.theme.SafeEmeraldBorder
@@ -168,10 +170,17 @@ fun TransactionDetailsScreen(
                     )
 
                     Text(
-                        text = transaction.status.displayLabel,
+                        text = transaction.status.historyBadgeLabel,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = statusColor,
+                    )
+
+                    Text(
+                        text = "DEMO TRANSACTION",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NavyPrimary.copy(alpha = 0.8f),
                     )
 
                     if (!isSuccess && transaction.failureReason != null) {
@@ -223,8 +232,8 @@ fun TransactionDetailsScreen(
                         label = "Timestamp",
                         value = PaymentAmountValidator.formatTimestamp(transaction.timestampMillis),
                     )
-                    DetailFieldRow(label = "Status", value = transaction.status.displayLabel)
-                    DetailFieldRow(label = "Transaction Mode", value = "SIMULATED / DEMO")
+                    DetailFieldRow(label = "Status", value = transaction.status.historyBadgeLabel)
+                    DetailFieldRow(label = "Transaction Mode", value = "DEMO TRANSACTION")
                     DetailFieldRow(label = "Payment Method", value = transaction.paymentMethod)
                 }
             }
@@ -247,30 +256,77 @@ fun TransactionDetailsScreen(
                     )
                     HorizontalDivider()
 
-                    if (transaction.safetyRiskLevel != null) {
+                    val riskLevel = transaction.safetyRiskLevel
+                    if (riskLevel != null) {
                         DetailFieldRow(
                             label = "Risk Classification",
-                            value = transaction.safetyRiskLevel.displayLabel,
+                            value = riskLevel.displayLabel,
                         )
                         DetailFieldRow(
                             label = "Offline Risk Score",
                             value = "${transaction.safetyRiskScore ?: 0} / 100",
                         )
                         DetailFieldRow(
-                            label = "Warning Summary",
-                            value = transaction.safetyWarningSummary
-                                ?: "No suspicious indicators flagged by basic offline checks.",
+                            label = "Analysis Summary",
+                            value = riskLevel.summaryMessage,
                         )
+
+                        val warningItems = transaction.safetyWarningSummary
+                            ?.split(";")
+                            ?.map { it.trim() }
+                            ?.filter { it.isNotEmpty() }
+                            .orEmpty()
+
+                        if (warningItems.isNotEmpty()) {
+                            Text(
+                                text = "Safety Warnings Identified",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                warningItems.forEach { warningText ->
+                                    Text(
+                                        text = "• $warningText",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = NavyPrimaryContainer.copy(alpha = 0.6f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Recommended Safety Action",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NavyPrimary,
+                                )
+                                Text(
+                                    text = riskLevel.recommendedAction,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = NavyPrimary,
+                                )
+                            }
+                        }
                     } else {
                         Text(
-                            text = "Offline QR safety score was not recorded for this earlier demo transaction.",
+                            text = "Offline QR safety analysis metadata was not recorded for this earlier demo transaction.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
                     Text(
-                        text = "Recorded from basic offline checks during demo simulation only. This is not a bank fraud assessment.",
+                        text = QrSafetyAnalyzer.OFFLINE_DISCLAIMER,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

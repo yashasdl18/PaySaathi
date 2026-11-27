@@ -2,29 +2,42 @@ package com.paysaathi.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CrisisAlert
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,8 +50,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.paysaathi.app.domain.model.DashboardTransactionStats
+import com.paysaathi.app.domain.model.SimulatedTransaction
+import com.paysaathi.app.domain.model.SimulatedTransactionStatus
+import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.ui.components.FeatureShortcutTile
 import com.paysaathi.app.ui.components.QuickActionTile
 import com.paysaathi.app.ui.components.SectionHeader
@@ -47,6 +67,8 @@ import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.AlertRedBg
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.NavyPrimaryContainer
+import com.paysaathi.app.ui.theme.SafeEmerald
+import com.paysaathi.app.ui.theme.SafeEmeraldBg
 import com.paysaathi.app.ui.theme.TealAccent
 import com.paysaathi.app.ui.theme.TealAccentContainer
 import java.util.Calendar
@@ -67,6 +89,8 @@ fun HomeDashboardScreen(
     onOpenQrScanner: () -> Unit,
     onOpenPlaceholderFeature: (PlaceholderFeature) -> Unit,
     modifier: Modifier = Modifier,
+    dashboardStats: DashboardTransactionStats = DashboardTransactionStats(),
+    onTransactionClick: (String) -> Unit = {},
     currentHourOfDay: Int = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
 ) {
     val displayName = userName.trim().ifEmpty { "User" }
@@ -218,6 +242,23 @@ fun HomeDashboardScreen(
             }
         }
 
+        // Phase 7: Live Room-backed Demo Payment Summary & Recent Activity
+        item {
+            SectionHeader(
+                title = "Demo Payment Summary",
+                subtitle = "Calculated from locally persisted simulated transactions",
+                actionLabel = "View Complete History",
+                onActionClick = onHistoryShortcutClick,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            DemoTransactionStatsSection(
+                stats = dashboardStats,
+                onViewAllHistory = onHistoryShortcutClick,
+                onTransactionClick = onTransactionClick,
+            )
+        }
+
         // Organized Feature Shortcuts (6 items)
         item {
             SectionHeader(
@@ -306,6 +347,275 @@ fun HomeDashboardScreen(
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun DemoTransactionStatsSection(
+    stats: DashboardTransactionStats,
+    onViewAllHistory: () -> Unit,
+    onTransactionClick: (String) -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Successful Demo Total",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = PaymentAmountValidator.formatInr(stats.successfulTotalPaise),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NavyPrimary,
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = TealAccentContainer,
+                ) {
+                    Text(
+                        text = "DEMO ONLY",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TealAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatCountBox(
+                    label = "Total",
+                    count = stats.totalCount,
+                    bgColor = NavyPrimaryContainer,
+                    textColor = NavyPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                StatCountBox(
+                    label = "Successful",
+                    count = stats.successCount,
+                    bgColor = SafeEmeraldBg,
+                    textColor = SafeEmerald,
+                    modifier = Modifier.weight(1f),
+                )
+                StatCountBox(
+                    label = "Failed",
+                    count = stats.failedCount,
+                    bgColor = AlertRedBg,
+                    textColor = AlertRed,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            HorizontalDivider()
+
+            if (stats.totalCount == 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = NavyPrimaryContainer,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.ReceiptLong,
+                                contentDescription = null,
+                                tint = NavyPrimary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "No demo transactions yet",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "Scan a UPI QR to run a safe demo payment simulation. Failed and cancelled payments never count toward totals.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = "Recent Demo Activity",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    stats.recentTransactions.forEach { txn ->
+                        RecentTransactionRow(
+                            transaction = txn,
+                            onClick = { onTransactionClick(txn.id) },
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onViewAllHistory,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.History,
+                        contentDescription = null,
+                        tint = NavyPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "View All History",
+                        fontWeight = FontWeight.Bold,
+                        color = NavyPrimary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatCountBox(
+    label: String,
+    count: Int,
+    bgColor: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = bgColor,
+        modifier = modifier.semantics { contentDescription = "$count $label demo transactions" },
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = textColor,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentTransactionRow(
+    transaction: SimulatedTransaction,
+    onClick: () -> Unit,
+) {
+    val isSuccess = transaction.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
+    val statusColor = if (isSuccess) SafeEmerald else AlertRed
+    val statusBg = if (isSuccess) SafeEmeraldBg else AlertRedBg
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription =
+                    "${transaction.displayRecipientName}, ${transaction.formattedAmount}, ${transaction.status.historyBadgeLabel}"
+            },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = statusBg,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isSuccess) {
+                                Icons.Rounded.CheckCircle
+                            } else {
+                                Icons.Rounded.ErrorOutline
+                            },
+                            contentDescription = null,
+                            tint = statusColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = transaction.displayRecipientName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = transaction.status.historyBadgeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = statusColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text(
+                text = transaction.formattedAmount,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = NavyPrimary,
+            )
         }
     }
 }

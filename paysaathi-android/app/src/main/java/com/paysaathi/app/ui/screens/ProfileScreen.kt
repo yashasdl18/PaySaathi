@@ -225,7 +225,7 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Rounded.Info,
                         title = "About PaySathi",
-                        subtitle = "Version 1.0.0 · Phase 3 Dashboard & Navigation",
+                        subtitle = "Version 1.0.0 · Offline Demo Safety Companion",
                         onClick = { showAboutDialog = true },
                     )
                 }
@@ -319,7 +319,7 @@ fun ProfileScreen(
             text = {
                 Text(
                     "PaySathi — Your Digital Payments Safety Companion (v1.0.0).\n\n" +
-                        "Local Demo Authentication & Persistence (Phase 2). Designed with senior-friendly clarity, high contrast, and safety-first workflows."
+                        "Local Demo Persistence & Offline QR Safety Checks. Designed with senior-friendly clarity, high contrast, and safety-first workflows."
                 )
             },
             confirmButton = {

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.paysaathi.app.data.repository.TransactionRepository
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
+import com.paysaathi.app.domain.safety.QrRiskLevel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,12 +21,22 @@ enum class TransactionStatusFilter(val label: String) {
     FAILED("Simulated Failed"),
 }
 
+enum class TransactionRiskFilter(val label: String) {
+    ALL("All Risks"),
+    LOW_RISK("Low Risk"),
+    CAUTION("Caution"),
+    HIGH_RISK("High Risk"),
+}
+
 data class HistoryUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val searchQuery: String = "",
     val statusFilter: TransactionStatusFilter = TransactionStatusFilter.ALL,
+    val riskFilter: TransactionRiskFilter = TransactionRiskFilter.ALL,
     val totalTransactionCount: Int = 0,
+    val successTransactionCount: Int = 0,
+    val failedTransactionCount: Int = 0,
     val validTotalPaise: Long = 0L,
     val transactions: List<SimulatedTransaction> = emptyList(),
 )
@@ -36,6 +47,7 @@ class HistoryViewModel(
 
     private val searchQueryFlow = MutableStateFlow("")
     private val statusFilterFlow = MutableStateFlow(TransactionStatusFilter.ALL)
+    private val riskFilterFlow = MutableStateFlow(TransactionRiskFilter.ALL)
     private val refreshingFlow = MutableStateFlow(false)
 
     private val _uiState = MutableStateFlow(HistoryUiState())
@@ -48,19 +60,37 @@ class HistoryViewModel(
                 transactionRepository.observeValidTotalPaise(),
                 searchQueryFlow,
                 statusFilterFlow,
+                riskFilterFlow,
                 refreshingFlow,
-            ) { allTransactions, validTotalPaise, query, filter, refreshing ->
+            ) { values ->
+                @Suppress("UNCHECKED_CAST")
+                val allTransactions = values[0] as List<SimulatedTransaction>
+                val validTotalPaise = values[1] as Long
+                val query = values[2] as String
+                val statusFilter = values[3] as TransactionStatusFilter
+                val riskFilter = values[4] as TransactionRiskFilter
+                val refreshing = values[5] as Boolean
+
+                val sortedAll = allTransactions.sortedByDescending { it.timestampMillis }
                 val filtered = filterTransactions(
-                    transactions = allTransactions,
+                    transactions = sortedAll,
                     query = query,
-                    filter = filter,
+                    statusFilter = statusFilter,
+                    riskFilter = riskFilter,
                 )
                 HistoryUiState(
                     isLoading = false,
                     isRefreshing = refreshing,
                     searchQuery = query,
-                    statusFilter = filter,
-                    totalTransactionCount = allTransactions.size,
+                    statusFilter = statusFilter,
+                    riskFilter = riskFilter,
+                    totalTransactionCount = sortedAll.size,
+                    successTransactionCount = sortedAll.count {
+                        it.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
+                    },
+                    failedTransactionCount = sortedAll.count {
+                        it.status == SimulatedTransactionStatus.SIMULATED_FAILED
+                    },
                     validTotalPaise = validTotalPaise,
                     transactions = filtered,
                 )
@@ -78,9 +108,14 @@ class HistoryViewModel(
         statusFilterFlow.value = filter
     }
 
+    fun onRiskFilterChange(filter: TransactionRiskFilter) {
+        riskFilterFlow.value = filter
+    }
+
     fun clearFilters() {
         searchQueryFlow.value = ""
         statusFilterFlow.value = TransactionStatusFilter.ALL
+        riskFilterFlow.value = TransactionRiskFilter.ALL
     }
 
     fun refresh() {
@@ -89,16 +124,24 @@ class HistoryViewModel(
             refreshingFlow.value = true
             try {
                 val latest = transactionRepository.getAllTransactionsOnce()
+                    .sortedByDescending { it.timestampMillis }
                 val validTotal = transactionRepository.getValidTotalPaise()
                 val filtered = filterTransactions(
                     transactions = latest,
                     query = searchQueryFlow.value,
-                    filter = statusFilterFlow.value,
+                    statusFilter = statusFilterFlow.value,
+                    riskFilter = riskFilterFlow.value,
                 )
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         totalTransactionCount = latest.size,
+                        successTransactionCount = latest.count { txn ->
+                            txn.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
+                        },
+                        failedTransactionCount = latest.count { txn ->
+                            txn.status == SimulatedTransactionStatus.SIMULATED_FAILED
+                        },
                         validTotalPaise = validTotal,
                         transactions = filtered,
                     )
@@ -115,16 +158,26 @@ class HistoryViewModel(
     private fun filterTransactions(
         transactions: List<SimulatedTransaction>,
         query: String,
-        filter: TransactionStatusFilter,
+        statusFilter: TransactionStatusFilter,
+        riskFilter: TransactionRiskFilter,
     ): List<SimulatedTransaction> {
         val trimmedQuery = query.trim().lowercase()
         return transactions.filter { txn ->
-            val matchesStatus = when (filter) {
+            val matchesStatus = when (statusFilter) {
                 TransactionStatusFilter.ALL -> true
                 TransactionStatusFilter.SUCCESS ->
                     txn.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
                 TransactionStatusFilter.FAILED ->
                     txn.status == SimulatedTransactionStatus.SIMULATED_FAILED
+            }
+            val matchesRisk = when (riskFilter) {
+                TransactionRiskFilter.ALL -> true
+                TransactionRiskFilter.LOW_RISK ->
+                    txn.safetyRiskLevel == QrRiskLevel.LOW_RISK_INDICATORS
+                TransactionRiskFilter.CAUTION ->
+                    txn.safetyRiskLevel == QrRiskLevel.CAUTION
+                TransactionRiskFilter.HIGH_RISK ->
+                    txn.safetyRiskLevel == QrRiskLevel.HIGH_RISK
             }
             val matchesQuery = if (trimmedQuery.isEmpty()) {
                 true
@@ -134,8 +187,8 @@ class HistoryViewModel(
                     txn.id.lowercase().contains(trimmedQuery) ||
                     txn.paySathiDemoRef.lowercase().contains(trimmedQuery)
             }
-            matchesStatus && matchesQuery
-        }
+            matchesStatus && matchesRisk && matchesQuery
+        }.sortedByDescending { it.timestampMillis }
     }
 
     companion object {

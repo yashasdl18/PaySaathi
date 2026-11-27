@@ -3,9 +3,18 @@ package com.paysaathi.app.domain.model
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.safety.QrRiskLevel
 
-enum class SimulatedTransactionStatus(val displayLabel: String) {
-    SIMULATED_SUCCESS("SIMULATED SUCCESS"),
-    SIMULATED_FAILED("SIMULATED FAILED"),
+enum class SimulatedTransactionStatus(
+    val displayLabel: String,
+    val historyBadgeLabel: String,
+) {
+    SIMULATED_SUCCESS(
+        displayLabel = "SIMULATED SUCCESS",
+        historyBadgeLabel = "SUCCESSFUL — SIMULATED",
+    ),
+    SIMULATED_FAILED(
+        displayLabel = "SIMULATED FAILED",
+        historyBadgeLabel = "FAILED — SIMULATED",
+    ),
     ;
 
     companion object {
@@ -23,6 +32,14 @@ enum class SimulatedTransactionType(val displayLabel: String) {
             entries.firstOrNull { it.name == raw } ?: SIMULATED_PAYMENT
     }
 }
+
+data class DashboardTransactionStats(
+    val totalCount: Int = 0,
+    val successCount: Int = 0,
+    val failedCount: Int = 0,
+    val successfulTotalPaise: Long = 0L,
+    val recentTransactions: List<SimulatedTransaction> = emptyList(),
+)
 
 /**
  * Domain model representing a locally simulated demo UPI payment.

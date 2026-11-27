@@ -103,7 +103,7 @@ object UpiQrParser {
         if (rawPa.isEmpty()) {
             return UpiParseResult.Invalid("Payee UPI ID is missing from this QR code.")
         }
-        if (!UPI_ID_REGEX.matches(rawPa) || rawPa.contains("..")) {
+        if (!isValidUpiId(rawPa)) {
             return UpiParseResult.Invalid("Invalid UPI ID format in QR code.")
         }
 
@@ -183,6 +183,11 @@ object UpiQrParser {
     private fun decodeComponent(value: String, convertPlus: Boolean): String {
         val normalized = if (convertPlus) value else value.replace("+", "%2B")
         return URLDecoder.decode(normalized, StandardCharsets.UTF_8.name())
+    }
+
+    fun isValidUpiId(rawUpiId: String?): Boolean {
+        val trimmed = rawUpiId?.trim().orEmpty()
+        return trimmed.isNotEmpty() && UPI_ID_REGEX.matches(trimmed) && !trimmed.contains("..")
     }
 
     private fun sanitizeOptionalField(value: String?): String? {

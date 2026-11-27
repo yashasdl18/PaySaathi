@@ -95,15 +95,16 @@ object QrSafetyAnalyzer {
         checkTransactionNote(details.transactionNote, thresholds, warnings)
         checkRequestBehavior(details, thresholds, warnings)
 
-        val rawScore = warnings.sumOf { it.severity.points }
+        val deduplicatedWarnings = warnings.distinctBy { it.id }
+        val rawScore = deduplicatedWarnings.sumOf { it.severity.points }
         val riskScore = rawScore.coerceIn(0, 100)
         val riskLevel = mapScoreToRiskLevel(riskScore, thresholds)
-        val scoreExplanation = buildScoreExplanation(riskScore, warnings, riskLevel, thresholds)
+        val scoreExplanation = buildScoreExplanation(riskScore, deduplicatedWarnings, riskLevel, thresholds)
 
         return QrSafetyResult(
             riskLevel = riskLevel,
             riskScore = riskScore,
-            warnings = warnings,
+            warnings = deduplicatedWarnings,
             scoreExplanation = scoreExplanation,
             summaryMessage = riskLevel.summaryMessage,
             recommendedAction = riskLevel.recommendedAction,

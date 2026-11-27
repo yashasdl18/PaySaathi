@@ -49,11 +49,15 @@ import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
+import com.paysaathi.app.domain.safety.QrRiskLevel
 import com.paysaathi.app.ui.components.PaySathiEmptyStateCard
 import com.paysaathi.app.ui.history.HistoryUiState
+import com.paysaathi.app.ui.history.TransactionRiskFilter
 import com.paysaathi.app.ui.history.TransactionStatusFilter
 import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.AlertRedBg
+import com.paysaathi.app.ui.theme.CautionAmber
+import com.paysaathi.app.ui.theme.CautionAmberBg
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.NavyPrimaryContainer
 import com.paysaathi.app.ui.theme.SafeEmerald
@@ -65,6 +69,7 @@ fun HistoryScreen(
     uiState: HistoryUiState = HistoryUiState(isLoading = false),
     onSearchQueryChange: (String) -> Unit = {},
     onStatusFilterChange: (TransactionStatusFilter) -> Unit = {},
+    onRiskFilterChange: (TransactionRiskFilter) -> Unit = {},
     onClearFilters: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onTransactionClick: (String) -> Unit = {},
@@ -73,7 +78,7 @@ fun HistoryScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             Row(
@@ -110,58 +115,70 @@ fun HistoryScreen(
             }
         }
 
-        // Valid Simulated Payment Totals Card (excludes failed transactions)
+        // Valid Simulated Payment Totals Card (excludes failed and cancelled transactions)
         if (uiState.totalTransactionCount > 0) {
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = NavyPrimary),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(18.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Simulated Total (Successful)",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White.copy(alpha = 0.85f),
-                            )
-                            Text(
-                                text = PaymentAmountValidator.formatInr(uiState.validTotalPaise),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "Simulated Total (Successful)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                )
+                                Text(
+                                    text = PaymentAmountValidator.formatInr(uiState.validTotalPaise),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = TealAccent.copy(alpha = 0.28f),
+                                border = BorderStroke(1.dp, Color(0xFF5EEAD4).copy(alpha = 0.55f)),
+                            ) {
+                                Text(
+                                    text = "DEMO ONLY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF99F6E4),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
                         }
 
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = TealAccent.copy(alpha = 0.28f),
-                            border = BorderStroke(1.dp, Color(0xFF5EEAD4).copy(alpha = 0.55f)),
-                        ) {
-                            Text(
-                                text = "DEMO ONLY",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF99F6E4),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            )
-                        }
+                        Text(
+                            text = "${uiState.totalTransactionCount} total · ${uiState.successTransactionCount} successful · ${uiState.failedTransactionCount} failed (simulated)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.85f),
+                        )
                     }
                 }
             }
         }
 
-        // Search Field
+        // Search Field (recipient name, UPI ID, or transaction ID)
         item {
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = onSearchQueryChange,
                 placeholder = { Text("Search transactions or UPI IDs") },
+                supportingText = { Text("Search by recipient name, UPI ID, or transaction ID") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Search,
@@ -188,28 +205,56 @@ fun HistoryScreen(
 
         // Status Filter Chips
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TransactionStatusFilter.entries.forEach { option ->
-                    val selected = uiState.statusFilter == option
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onStatusFilterChange(option) },
-                        label = {
-                            Text(
-                                text = option.label,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = NavyPrimary,
-                            selectedLabelColor = Color.White,
-                        ),
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TransactionStatusFilter.entries.forEach { option ->
+                        val selected = uiState.statusFilter == option
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onStatusFilterChange(option) },
+                            label = {
+                                Text(
+                                    text = option.label,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = NavyPrimary,
+                                selectedLabelColor = Color.White,
+                            ),
+                        )
+                    }
+                }
+
+                // Risk Classification Filter Chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TransactionRiskFilter.entries.forEach { riskOption ->
+                        val selected = uiState.riskFilter == riskOption
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onRiskFilterChange(riskOption) },
+                            label = {
+                                Text(
+                                    text = riskOption.label,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = TealAccent,
+                                selectedLabelColor = Color.White,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -230,7 +275,7 @@ fun HistoryScreen(
                         PaySathiEmptyStateCard(
                             icon = Icons.Rounded.Search,
                             title = "No matching demo transactions",
-                            description = "Try a different recipient name, UPI ID, or status filter.",
+                            description = "Try a different recipient name, UPI ID, transaction ID, status, or risk filter.",
                             accentColor = NavyPrimary,
                             iconBackground = NavyPrimaryContainer,
                         )
@@ -279,7 +324,7 @@ private fun SimulatedTransactionCard(
             .fillMaxWidth()
             .semantics {
                 contentDescription =
-                    "${transaction.displayRecipientName}, ${transaction.formattedAmount}, ${transaction.status.displayLabel}, DEMO"
+                    "${transaction.displayRecipientName}, ${transaction.formattedAmount}, ${transaction.status.historyBadgeLabel}, ${transaction.safetyRiskLevel?.displayLabel ?: "No risk label"}, DEMO"
             },
     ) {
         Column(
@@ -332,6 +377,13 @@ private fun SimulatedTransactionCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Text(
+                            text = transaction.id,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
 
@@ -376,12 +428,46 @@ private fun SimulatedTransactionCard(
                     color = statusBg,
                 ) {
                     Text(
-                        text = transaction.status.displayLabel,
+                        text = transaction.status.historyBadgeLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = statusColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
+                }
+            }
+
+            if (transaction.safetyRiskLevel != null) {
+                val (riskBg, riskColor) = when (transaction.safetyRiskLevel) {
+                    QrRiskLevel.LOW_RISK_INDICATORS -> SafeEmeraldBg to SafeEmerald
+                    QrRiskLevel.CAUTION -> CautionAmberBg to Color(0xFF92400E)
+                    QrRiskLevel.HIGH_RISK -> AlertRedBg to AlertRed
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = riskBg,
+                    ) {
+                        Text(
+                            text = transaction.safetyRiskLevel.displayLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = riskColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                    if (transaction.safetyRiskScore != null) {
+                        Text(
+                            text = "Risk Score: ${transaction.safetyRiskScore}/100",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
         }
