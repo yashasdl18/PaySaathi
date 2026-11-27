@@ -1,0 +1,6 @@
+{
+  "name": "PaySaathi",
+  "description": "A voice-guided digital payment safety assistant with fraud pattern detection, message explainer, and scam awareness training for older adults.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
