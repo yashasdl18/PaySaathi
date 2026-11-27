@@ -1,10 +1,13 @@
 package com.paysaathi.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.ui.auth.AuthUiState
 import com.paysaathi.app.ui.screens.LoginScreen
@@ -103,17 +106,22 @@ class PaySathiPhase1UiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Hello, User!").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Your account is protected").assertIsDisplayed()
+        composeTestRule.onNodeWithText("User!", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("PaySathi Security Status").assertIsDisplayed()
+        composeTestRule.onNodeWithText("You're protected").assertIsDisplayed()
 
+        composeTestRule.onNodeWithTag("home_dashboard_list")
+            .performScrollToNode(hasText("Scan & Pay"))
         composeTestRule.onNodeWithText("Scan & Pay").performClick()
-        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithText("Coming Soon").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Go Back").performScrollTo().performClick()
 
         composeTestRule.onNodeWithText("Security").performClick()
         composeTestRule.onNodeWithText("Security Center").assertIsDisplayed()
 
         composeTestRule.onNodeWithText("History").performClick()
-        composeTestRule.onNodeWithText("Transaction & Safety History").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Transaction History").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Your transactions will appear here.").assertIsDisplayed()
 
         composeTestRule.onNodeWithText("Profile").performClick()
         composeTestRule.onNodeWithText("+91 9876543210").assertIsDisplayed()

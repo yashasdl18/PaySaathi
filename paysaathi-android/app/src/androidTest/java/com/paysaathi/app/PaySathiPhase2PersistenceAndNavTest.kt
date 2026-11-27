@@ -150,7 +150,7 @@ class PaySathiPhase2PersistenceAndNavTest {
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             navController.currentDestination?.route == PaySaathiRoute.MainHome.route
         }
-        composeTestRule.onNodeWithText("Hello, User!").assertIsDisplayed()
+        composeTestRule.onNodeWithText("User!", substring = true).assertIsDisplayed()
         assertFalse(
             navController.currentBackStack.value.any { it.destination.route == PaySaathiRoute.Login.route }
         )
@@ -166,7 +166,7 @@ class PaySathiPhase2PersistenceAndNavTest {
             viewModel.uiState.value.currentUser?.fullName == "Asha Verma"
         }
         composeTestRule.onNodeWithText("Home").performClick()
-        composeTestRule.onNodeWithText("Hello, Asha Verma!").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Asha Verma!", substring = true).assertIsDisplayed()
 
         // Logout with confirmation dialog
         composeTestRule.onNodeWithText("Profile").performClick()

@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.domain.validation.AuthValidator
-import com.paysaathi.app.ui.components.ComingNextUpdateDialog
 import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.AlertRedBg
 import com.paysaathi.app.ui.theme.NavyPrimary
@@ -67,11 +66,11 @@ fun ProfileScreen(
     profileStatusMessage: String? = null,
     profileError: String? = null,
     onClearProfileMessages: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onEditProfile: (fullName: String, email: String, onResult: (String?) -> Unit) -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var comingSoonFeature by remember { mutableStateOf<String?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -212,8 +211,8 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Rounded.Settings,
                         title = "Settings",
-                        subtitle = "App preferences & security controls",
-                        onClick = { comingSoonFeature = "Settings" },
+                        subtitle = "App preferences & accessibility controls",
+                        onClick = onOpenSettings,
                     )
                     HorizontalDivider()
                     ProfileMenuRow(
@@ -226,7 +225,7 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Rounded.Info,
                         title = "About PaySathi",
-                        subtitle = "Version 1.0.0 · Phase 2 Local Persistence",
+                        subtitle = "Version 1.0.0 · Phase 3 Dashboard & Navigation",
                         onClick = { showAboutDialog = true },
                     )
                 }
@@ -256,11 +255,6 @@ fun ProfileScreen(
             }
         }
     }
-
-    ComingNextUpdateDialog(
-        featureName = comingSoonFeature,
-        onDismiss = { comingSoonFeature = null },
-    )
 
     if (showEditDialog) {
         EditProfileDialog(
