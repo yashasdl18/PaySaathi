@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -83,6 +84,7 @@ fun UpiPaymentPreviewScreen(
     acknowledgmentError: String? = null,
     onHighRiskAcknowledgedChange: (Boolean) -> Unit = {},
     showSecurityPreCheckTips: Boolean = true,
+    onPayUsingUpiApp: (() -> Unit)? = null,
 ) {
     val fixedAmountFormatted = if (hasFixedQrAmount) {
         when (val validated = PaymentAmountValidator.parseAndValidate(details.amount)) {
@@ -356,7 +358,11 @@ fun UpiPaymentPreviewScreen(
                             color = semantic.alertContent,
                         )
                         Text(
-                            text = "Multiple strong warning signs were detected. Only continue this demo simulation after verifying the recipient independently.",
+                            text = if (onPayUsingUpiApp == null) {
+                                "Multiple strong warning signs were detected. Only continue this demo simulation after verifying the recipient independently."
+                            } else {
+                                "Multiple strong warning signs were detected. Only continue with either a demo simulation or a real UPI app payment after verifying the recipient independently."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = semantic.alertContent,
                         )
@@ -375,7 +381,11 @@ fun UpiPaymentPreviewScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "I understand these warnings and want to continue with this demo payment.",
+                                text = if (onPayUsingUpiApp == null) {
+                                    "I understand these warnings and want to continue with this demo payment."
+                                } else {
+                                    "I understand these warnings and want to continue after verifying the recipient."
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = semantic.alertContent,
@@ -394,30 +404,138 @@ fun UpiPaymentPreviewScreen(
                 }
             }
 
-            // Primary Action: Review & Pay (Simulated Demo Flow)
-            Button(
-                onClick = onReviewAndPay,
-                enabled = safetyResult.riskLevel != QrRiskLevel.HIGH_RISK || highRiskAcknowledged,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = NavyPrimary,
-                    contentColor = Color.White,
-                ),
-            ) {
-                Text(
-                    text = "Review & Pay",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Rounded.ArrowForward,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
+            val isProceedAllowed = safetyResult.riskLevel != QrRiskLevel.HIGH_RISK || highRiskAcknowledged
+
+            // Primary Action: Simulated Demo Flow
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Option 1 · Practice Safely Offline",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = semantic.navyContainer,
+                    ) {
+                        Text(
+                            text = "DEMO PAYMENT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = semantic.navyText,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onReviewAndPay,
+                    enabled = isProceedAllowed,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NavyPrimary,
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Text(
+                        text = "Review & Pay",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            if (onPayUsingUpiApp != null) {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.25.dp, semantic.tealText.copy(alpha = 0.55f)),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Option 2 · External UPI App",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = semantic.alertContainer,
+                                border = BorderStroke(1.dp, semantic.alertBorder),
+                            ) {
+                                Text(
+                                    text = "REAL PAYMENT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = semantic.alertContent,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Opens PhonePe, Google Pay, BHIM, Paytm, or another installed UPI app to authorize a real payment with your bank.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        OutlinedButton(
+                            onClick = onPayUsingUpiApp,
+                            enabled = isProceedAllowed,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.5.dp, TealAccent),
+                        ) {
+                            Text(
+                                text = "Pay Using UPI App",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isProceedAllowed) {
+                                    semantic.tealText
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = null,
+                                tint = if (isProceedAllowed) {
+                                    semantic.tealText
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             if (safetyResult.riskLevel != QrRiskLevel.LOW_RISK_INDICATORS) {
@@ -430,7 +548,7 @@ fun UpiPaymentPreviewScreen(
                     border = BorderStroke(1.5.dp, semantic.alertBorder),
                 ) {
                     Text(
-                        text = "Cancel Demo Payment",
+                        text = if (onPayUsingUpiApp == null) "Cancel Demo Payment" else "Cancel Payment",
                         fontWeight = FontWeight.Bold,
                         color = semantic.alertContent,
                     )

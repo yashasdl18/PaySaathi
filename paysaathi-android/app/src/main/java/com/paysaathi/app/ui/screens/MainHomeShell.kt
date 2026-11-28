@@ -1,6 +1,9 @@
 package com.paysaathi.app.ui.screens
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
@@ -48,12 +51,16 @@ import com.paysaathi.app.data.local.SettingsStorage
 import com.paysaathi.app.data.notifications.SystemNotificationHelper
 import com.paysaathi.app.data.repository.DemoSampleGenerationMode
 import com.paysaathi.app.data.repository.NotificationRepository
+import com.paysaathi.app.data.repository.RealPaymentRepository
 import com.paysaathi.app.data.repository.TransactionRepository
+import com.paysaathi.app.data.upi.AndroidUpiIntentLauncher
+import com.paysaathi.app.data.upi.UpiIntentLauncher
 import com.paysaathi.app.domain.model.DashboardTransactionStats
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.domain.safety.QrRiskLevel
 import com.paysaathi.app.ui.history.HistoryViewModel
+import com.paysaathi.app.ui.history.RealAttemptDetailsScreen
 import com.paysaathi.app.ui.history.TransactionDetailsScreen
 import com.paysaathi.app.ui.insights.InsightsViewModel
 import com.paysaathi.app.ui.notifications.NotificationsViewModel
@@ -61,6 +68,10 @@ import com.paysaathi.app.ui.payment.PaymentConfirmationScreen
 import com.paysaathi.app.ui.payment.PaymentProcessingScreen
 import com.paysaathi.app.ui.payment.PaymentResultScreen
 import com.paysaathi.app.ui.payment.PaymentViewModel
+import com.paysaathi.app.ui.payment.RealPaymentStep
+import com.paysaathi.app.ui.payment.RealPaymentViewModel
+import com.paysaathi.app.ui.payment.RealUpiPreviewScreen
+import com.paysaathi.app.ui.payment.RealUpiResultScreen
 import com.paysaathi.app.ui.scanner.QrScannerScreen
 import com.paysaathi.app.ui.scanner.UpiPaymentPreviewScreen
 import com.paysaathi.app.ui.settings.SettingsViewModel
@@ -82,14 +93,20 @@ private const val ROUTE_UPI_PREVIEW = "upi_payment_preview"
 private const val ROUTE_PAYMENT_CONFIRMATION = "payment_confirmation"
 private const val ROUTE_PAYMENT_PROCESSING = "payment_processing"
 private const val ROUTE_PAYMENT_RESULT = "payment_result"
+private const val ROUTE_REAL_UPI_PREVIEW = "real_upi_preview"
+private const val ROUTE_REAL_UPI_RESULT = "real_upi_result"
 private const val ROUTE_NOTIFICATIONS = "notifications_center"
 private const val ROUTE_SETTINGS = "app_settings"
 private const val ROUTE_ABOUT = "about_paysathi"
 private const val ROUTE_INSIGHTS = "transaction_insights"
 private const val ROUTE_TRANSACTION_DETAILS_PATTERN = "transaction_details/{transactionId}"
+private const val ROUTE_REAL_ATTEMPT_DETAILS_PATTERN = "real_attempt_details/{attemptId}"
 
 private fun transactionDetailsRoute(transactionId: String): String =
     "transaction_details/$transactionId"
+
+private fun realAttemptDetailsRoute(attemptId: String): String =
+    "real_attempt_details/$attemptId"
 
 /**
  * Hosts the 4-tab Material 3 Bottom Navigation (Home, Security, History, Profile),
@@ -110,6 +127,8 @@ fun MainHomeShell(
     notificationRepository: NotificationRepository? = null,
     settingsStorage: SettingsStorage? = null,
     simulationDelayMillis: Long = TransactionRepository.DEFAULT_SIMULATION_DELAY_MS,
+    realPaymentRepository: RealPaymentRepository? = null,
+    upiIntentLauncher: UpiIntentLauncher? = null,
 ) {
     val appContext = LocalContext.current.applicationContext
     val haptic = LocalHapticFeedback.current
@@ -119,6 +138,16 @@ fun MainHomeShell(
         transactionRepository ?: TransactionRepository(
             transactionDao = PaySathiDatabase.getInstance(appContext).simulatedTransactionDao(),
         )
+    }
+
+    val resolvedRealPaymentRepository = remember(realPaymentRepository, appContext) {
+        realPaymentRepository ?: RealPaymentRepository(
+            realAttemptDao = PaySathiDatabase.getInstance(appContext).realPaymentAttemptDao(),
+        )
+    }
+
+    val resolvedUpiIntentLauncher = remember(upiIntentLauncher, appContext) {
+        upiIntentLauncher ?: AndroidUpiIntentLauncher(appContext)
     }
 
     val resolvedNotificationRepository = remember(notificationRepository, appContext) {
@@ -142,11 +171,35 @@ fun MainHomeShell(
         }
     }
 
-    val historyViewModel: HistoryViewModel = if (transactionRepository == null) {
-        viewModel(factory = HistoryViewModel.provideFactory(resolvedTransactionRepository))
+    val realPaymentViewModel: RealPaymentViewModel = if (realPaymentRepository == null && upiIntentLauncher == null) {
+        viewModel(
+            factory = RealPaymentViewModel.provideFactory(
+                realPaymentRepository = resolvedRealPaymentRepository,
+                upiIntentLauncher = resolvedUpiIntentLauncher,
+            )
+        )
     } else {
-        remember(resolvedTransactionRepository) {
-            HistoryViewModel(transactionRepository = resolvedTransactionRepository)
+        remember(resolvedRealPaymentRepository, resolvedUpiIntentLauncher) {
+            RealPaymentViewModel(
+                realPaymentRepository = resolvedRealPaymentRepository,
+                upiIntentLauncher = resolvedUpiIntentLauncher,
+            )
+        }
+    }
+
+    val historyViewModel: HistoryViewModel = if (transactionRepository == null && realPaymentRepository == null) {
+        viewModel(
+            factory = HistoryViewModel.provideFactory(
+                transactionRepository = resolvedTransactionRepository,
+                realPaymentRepository = resolvedRealPaymentRepository,
+            )
+        )
+    } else {
+        remember(resolvedTransactionRepository, resolvedRealPaymentRepository) {
+            HistoryViewModel(
+                transactionRepository = resolvedTransactionRepository,
+                realPaymentRepository = resolvedRealPaymentRepository,
+            )
         }
     }
 
@@ -175,6 +228,7 @@ fun MainHomeShell(
     }
 
     val paymentUiState by paymentViewModel.uiState.collectAsStateWithLifecycle()
+    val realPaymentUiState by realPaymentViewModel.uiState.collectAsStateWithLifecycle()
     val historyUiState by historyViewModel.uiState.collectAsStateWithLifecycle()
     val insightsUiState by insightsViewModel.uiState.collectAsStateWithLifecycle()
     val notificationsUiState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
@@ -185,6 +239,16 @@ fun MainHomeShell(
 
     var isDemoActionInProgress by remember { mutableStateOf(false) }
     var demoActionMessage by remember { mutableStateOf<String?>(null) }
+    var historyInitialTab by remember { mutableStateOf(HistoryLedgerTab.DEMO_LEDGER) }
+
+    val realUpiActivityLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { activityResult ->
+        realPaymentViewModel.onActivityResultReturned(
+            resultCode = activityResult.resultCode,
+            data = activityResult.data,
+        )
+    }
 
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -238,6 +302,7 @@ fun MainHomeShell(
 
     fun openQrScanner() {
         paymentViewModel.resetFlow()
+        realPaymentViewModel.reset()
         scannerResetTrigger += 1
         tabNavController.navigate(ROUTE_QR_SCANNER) {
             launchSingleTop = true
@@ -245,23 +310,36 @@ fun MainHomeShell(
     }
 
     fun returnToQrScanner() {
+        realPaymentViewModel.reset()
         scannerResetTrigger += 1
         tabNavController.popBackStack(ROUTE_QR_SCANNER, inclusive = false)
     }
 
     fun returnHomeAndClearPayment() {
         paymentViewModel.resetFlow()
+        realPaymentViewModel.reset()
         tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
     }
 
     fun openHistoryFromResult() {
         paymentViewModel.resetFlow()
+        realPaymentViewModel.reset()
+        historyInitialTab = HistoryLedgerTab.DEMO_LEDGER
+        tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
+        navigateToTab(BottomTab.HISTORY)
+    }
+
+    fun openRealHistoryFromResult() {
+        paymentViewModel.resetFlow()
+        realPaymentViewModel.reset()
+        historyInitialTab = HistoryLedgerTab.REAL_UPI_ATTEMPTS
         tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
         navigateToTab(BottomTab.HISTORY)
     }
 
     fun makeAnotherPaymentFromResult() {
         paymentViewModel.resetFlow()
+        realPaymentViewModel.reset()
         scannerResetTrigger += 1
         tabNavController.navigate(ROUTE_QR_SCANNER) {
             popUpTo(BottomTab.HOME.route) { inclusive = false }
@@ -395,7 +473,13 @@ fun MainHomeShell(
                             launchSingleTop = true
                         }
                     },
+                    onRealAttemptClick = { attemptId ->
+                        tabNavController.navigate(realAttemptDetailsRoute(attemptId)) {
+                            launchSingleTop = true
+                        }
+                    },
                     onOpenInsights = ::openInsights,
+                    initialLedgerTab = historyInitialTab,
                 )
             }
             composable(BottomTab.PROFILE.route) {
@@ -467,10 +551,11 @@ fun MainHomeShell(
                     demoActionMessage = demoActionMessage,
                     demoTransactionCount = historyUiState.totalTransactionCount,
                     notificationCount = notificationsUiState.allNotifications.size,
+                    realAttemptCount = historyUiState.allRealAttempts.size,
                     onClearDemoTransactions = {
                         runDemoAction {
                             val deleted = resolvedTransactionRepository.clearAllTransactions()
-                            "Cleared $deleted simulated demo transaction(s). Your account remains intact."
+                            "Cleared $deleted simulated demo transaction(s). Your account and real UPI logs remain intact."
                         }
                     },
                     onClearNotifications = {
@@ -490,13 +575,19 @@ fun MainHomeShell(
                             val deletedTxns = resolvedTransactionRepository.clearAllTransactions()
                             resolvedNotificationRepository.clearAll()
                             resolvedSettingsStorage.resetToDefaults()
-                            "Reset complete ($deletedTxns demo transaction(s), notifications, and preferences cleared). Your registered account and login session remain active."
+                            "Reset complete ($deletedTxns demo transaction(s), notifications, and preferences cleared). Your registered account, login session, and real UPI logs remain intact."
                         }
                     },
                     onGenerateSampleTransactions = { mode ->
                         runDemoAction {
                             val created = resolvedTransactionRepository.generateSampleDemoTransactions(mode)
                             "Generated ${created.size} clearly-marked DEMO transaction(s) (${mode.label})."
+                        }
+                    },
+                    onClearRealUpiLogs = {
+                        runDemoAction {
+                            val deleted = resolvedRealPaymentRepository.clearAllAttempts()
+                            "Cleared $deleted real UPI initiation log(s) from this device."
                         }
                     },
                 )
@@ -560,6 +651,14 @@ fun MainHomeShell(
                                 }
                             }
                         },
+                        onPayUsingUpiApp = {
+                            val validatedDraft = paymentViewModel.validateDraftForRealUpi()
+                            if (validatedDraft != null && realPaymentViewModel.startFromValidatedDraft(validatedDraft)) {
+                                tabNavController.navigate(ROUTE_REAL_UPI_PREVIEW) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        },
                         draftError = draft.draftError,
                         safetyResult = draft.safetyResult,
                         highRiskAcknowledged = draft.highRiskAcknowledged,
@@ -569,6 +668,71 @@ fun MainHomeShell(
                         onScanAgain = ::returnToQrScanner,
                         onBackToHome = ::returnHomeAndClearPayment,
                         onBack = ::returnToQrScanner,
+                    )
+                }
+            }
+
+            composable(ROUTE_REAL_UPI_PREVIEW) {
+                BackHandler(enabled = !realPaymentUiState.isLaunching) {
+                    realPaymentViewModel.reset()
+                    tabNavController.popBackStack()
+                }
+                LaunchedEffect(realPaymentUiState.step) {
+                    if (realPaymentUiState.step == RealPaymentStep.RESULT) {
+                        tabNavController.navigate(ROUTE_REAL_UPI_RESULT) {
+                            popUpTo(ROUTE_REAL_UPI_PREVIEW) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                val request = realPaymentUiState.request
+                if (request == null) {
+                    LaunchedEffect(Unit) {
+                        tabNavController.popBackStack()
+                    }
+                } else {
+                    RealUpiPreviewScreen(
+                        request = request,
+                        safetyResult = realPaymentUiState.safetyResult,
+                        compatibleAppCount = realPaymentUiState.compatibleAppCount,
+                        isLaunching = realPaymentUiState.isLaunching,
+                        launchError = realPaymentUiState.launchError,
+                        onContinueToUpiApp = {
+                            realPaymentViewModel.initiateRealPayment { chooserIntent ->
+                                try {
+                                    realUpiActivityLauncher.launch(chooserIntent)
+                                } catch (_: ActivityNotFoundException) {
+                                    realPaymentViewModel.onLaunchActivityException(
+                                        "No compatible UPI payment app is available to open this request."
+                                    )
+                                } catch (_: SecurityException) {
+                                    realPaymentViewModel.onLaunchActivityException(
+                                        "Unable to open external UPI application due to system restrictions."
+                                    )
+                                }
+                            }
+                        },
+                        onCancel = {
+                            realPaymentViewModel.reset()
+                            tabNavController.popBackStack()
+                        },
+                    )
+                }
+            }
+
+            composable(ROUTE_REAL_UPI_RESULT) {
+                val attempt = realPaymentUiState.activeAttempt
+                if (attempt == null) {
+                    LaunchedEffect(Unit) {
+                        returnHomeAndClearPayment()
+                    }
+                } else {
+                    RealUpiResultScreen(
+                        attempt = attempt,
+                        outcome = realPaymentUiState.lastOutcome,
+                        onGoToHome = ::returnHomeAndClearPayment,
+                        onViewHistory = ::openRealHistoryFromResult,
+                        onScanAnotherQr = ::makeAnotherPaymentFromResult,
                     )
                 }
             }
@@ -677,6 +841,21 @@ fun MainHomeShell(
 
                 TransactionDetailsScreen(
                     transaction = transaction,
+                    onBack = { tabNavController.popBackStack() },
+                )
+            }
+
+            composable(
+                route = ROUTE_REAL_ATTEMPT_DETAILS_PATTERN,
+                arguments = listOf(navArgument("attemptId") { type = NavType.StringType }),
+            ) { entry ->
+                val attemptId = entry.arguments?.getString("attemptId").orEmpty()
+                val attempt by historyViewModel
+                    .observeRealAttemptById(attemptId)
+                    .collectAsStateWithLifecycle(initialValue = null)
+
+                RealAttemptDetailsScreen(
+                    attempt = attempt,
                     onBack = { tabNavController.popBackStack() },
                 )
             }

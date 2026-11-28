@@ -22,13 +22,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FilterListOff
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -65,6 +68,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.data.export.AndroidExportHelper
 import com.paysaathi.app.domain.export.TransactionCsvExporter
+import com.paysaathi.app.domain.model.RealPaymentAttempt
+import com.paysaathi.app.domain.model.RealPaymentAttemptStatus
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
@@ -85,6 +90,11 @@ private enum class CsvExportScope {
     FILTERED,
 }
 
+enum class HistoryLedgerTab {
+    DEMO_LEDGER,
+    REAL_UPI_ATTEMPTS,
+}
+
 @Composable
 fun HistoryScreen(
     uiState: HistoryUiState = HistoryUiState(isLoading = false),
@@ -97,11 +107,14 @@ fun HistoryScreen(
     onClearFilters: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onTransactionClick: (String) -> Unit = {},
+    onRealAttemptClick: (String) -> Unit = {},
     onOpenInsights: () -> Unit = {},
+    initialLedgerTab: HistoryLedgerTab = HistoryLedgerTab.DEMO_LEDGER,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val semantic = MaterialTheme.paySathiColors
+    var activeTab by remember(initialLedgerTab) { mutableStateOf(initialLedgerTab) }
     var showExportDialog by remember { mutableStateOf(false) }
     var exportScope by remember { mutableStateOf(CsvExportScope.ALL) }
     var exportStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -145,7 +158,11 @@ fun HistoryScreen(
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = "Locally persisted simulated UPI demo payments",
+                        text = if (activeTab == HistoryLedgerTab.DEMO_LEDGER) {
+                            "Locally persisted simulated UPI demo payments"
+                        } else {
+                            "Real UPI app initiations (status not bank-verified)"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -205,8 +222,49 @@ fun HistoryScreen(
             }
         }
 
-        // Valid Simulated Payment Totals Card (excludes failed and cancelled transactions)
-        if (uiState.totalTransactionCount > 0) {
+        // Ledger Switcher: Demo Ledger vs Real UPI Attempts (strictly separated)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = activeTab == HistoryLedgerTab.DEMO_LEDGER,
+                    onClick = { activeTab = HistoryLedgerTab.DEMO_LEDGER },
+                    label = {
+                        Text(
+                            text = "Demo Ledger (${uiState.totalTransactionCount})",
+                            fontWeight = if (activeTab == HistoryLedgerTab.DEMO_LEDGER) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = NavyPrimary,
+                        selectedLabelColor = Color.White,
+                    ),
+                )
+                FilterChip(
+                    selected = activeTab == HistoryLedgerTab.REAL_UPI_ATTEMPTS,
+                    onClick = { activeTab = HistoryLedgerTab.REAL_UPI_ATTEMPTS },
+                    label = {
+                        Text(
+                            text = "Real UPI Attempts (${uiState.allRealAttempts.size})",
+                            fontWeight = if (activeTab == HistoryLedgerTab.REAL_UPI_ATTEMPTS) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = TealAccent,
+                        selectedLabelColor = Color.White,
+                    ),
+                )
+            }
+        }
+
+        // Valid Simulated Payment Totals Card (excludes failed, cancelled, and real UPI attempts)
+        if (activeTab == HistoryLedgerTab.DEMO_LEDGER && uiState.totalTransactionCount > 0) {
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -296,8 +354,9 @@ fun HistoryScreen(
             )
         }
 
-        // Combined Filters & Sort Controls
-        item {
+        // Combined Filters & Sort Controls (for Demo Ledger)
+        if (activeTab == HistoryLedgerTab.DEMO_LEDGER) {
+            item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Status Filter Chips
                 Row(
@@ -460,49 +519,100 @@ fun HistoryScreen(
                     }
                 }
             }
+            }
         }
 
-        if (uiState.transactions.isEmpty()) {
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-                if (uiState.totalTransactionCount == 0) {
-                    PaySathiEmptyStateCard(
-                        icon = Icons.Rounded.ReceiptLong,
-                        title = "Your transactions will appear here.",
-                        description = "Scan a UPI QR code and complete a simulated demo payment to see local records stored on your device.",
-                        accentColor = semantic.tealText,
-                        iconBackground = semantic.navyContainer,
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (activeTab == HistoryLedgerTab.DEMO_LEDGER) {
+            if (uiState.transactions.isEmpty()) {
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    if (uiState.totalTransactionCount == 0) {
                         PaySathiEmptyStateCard(
-                            icon = Icons.Rounded.Search,
-                            title = "No matching demo transactions",
-                            description = "Try adjusting your recipient search, date, amount, status, or risk filter.",
-                            accentColor = semantic.navyText,
+                            icon = Icons.Rounded.ReceiptLong,
+                            title = "Your transactions will appear here.",
+                            description = "Scan a UPI QR code and complete a simulated demo payment to see local records stored on your device.",
+                            accentColor = semantic.tealText,
                             iconBackground = semantic.navyContainer,
                         )
-                        OutlinedButton(
-                            onClick = onClearFilters,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Text("Clear Filters", fontWeight = FontWeight.Bold)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PaySathiEmptyStateCard(
+                                icon = Icons.Rounded.Search,
+                                title = "No matching demo transactions",
+                                description = "Try adjusting your recipient search, date, amount, status, or risk filter.",
+                                accentColor = semantic.navyText,
+                                iconBackground = semantic.navyContainer,
+                            )
+                            OutlinedButton(
+                                onClick = onClearFilters,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Text("Clear Filters", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
+            } else {
+                items(
+                    items = uiState.transactions,
+                    key = { it.id },
+                ) { transaction ->
+                    SimulatedTransactionCard(
+                        transaction = transaction,
+                        onClick = { onTransactionClick(transaction.id) },
+                    )
+                }
             }
         } else {
-            items(
-                items = uiState.transactions,
-                key = { it.id },
-            ) { transaction ->
-                SimulatedTransactionCard(
-                    transaction = transaction,
-                    onClick = { onTransactionClick(transaction.id) },
-                )
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = semantic.cautionContainer,
+                    border = BorderStroke(1.dp, semantic.cautionBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Real UPI initiation records track handoffs to external UPI apps. Status is not independently bank-verified and is excluded from Demo totals.",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = semantic.cautionContent,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+
+            if (uiState.realAttempts.isEmpty()) {
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    PaySathiEmptyStateCard(
+                        icon = Icons.Rounded.AccountBalance,
+                        title = if (uiState.allRealAttempts.isEmpty()) {
+                            "No real UPI app initiations yet."
+                        } else {
+                            "No matching real UPI attempts"
+                        },
+                        description = if (uiState.allRealAttempts.isEmpty()) {
+                            "Scan a UPI QR code and choose 'Pay Using UPI App' when you want to initiate a real payment through an installed UPI app."
+                        } else {
+                            "Try clearing or updating your search query."
+                        },
+                        accentColor = semantic.tealText,
+                        iconBackground = semantic.tealContainer,
+                    )
+                }
+            } else {
+                items(
+                    items = uiState.realAttempts,
+                    key = { it.id },
+                ) { attempt ->
+                    RealPaymentAttemptCard(
+                        attempt = attempt,
+                        onClick = { onRealAttemptClick(attempt.id) },
+                    )
+                }
             }
         }
     }
@@ -781,3 +891,160 @@ private fun SimulatedTransactionCard(
         }
     }
 }
+
+@Composable
+private fun RealPaymentAttemptCard(
+    attempt: RealPaymentAttempt,
+    onClick: () -> Unit,
+) {
+    val semantic = MaterialTheme.paySathiColors
+    val (statusBg, statusColor, icon) = when (attempt.status) {
+        RealPaymentAttemptStatus.SUCCESS_UNVERIFIED -> Triple(
+            semantic.safeContainer,
+            semantic.safeContent,
+            Icons.Rounded.CheckCircleOutline,
+        )
+        RealPaymentAttemptStatus.FAILED_UNVERIFIED,
+        RealPaymentAttemptStatus.LAUNCH_FAILED -> Triple(
+            semantic.alertContainer,
+            semantic.alertContent,
+            Icons.Rounded.ErrorOutline,
+        )
+        RealPaymentAttemptStatus.INITIATED,
+        RealPaymentAttemptStatus.USER_RETURNED_UNVERIFIED,
+        RealPaymentAttemptStatus.PENDING_UNVERIFIED -> Triple(
+            semantic.cautionContainer,
+            semantic.cautionContent,
+            Icons.Rounded.HelpOutline,
+        )
+    }
+
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription =
+                    "${attempt.displayRecipientName}, ${attempt.formattedAmount}, ${attempt.status.historyBadgeLabel}, REAL PAYMENT"
+            },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = statusBg,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = statusColor,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = attempt.displayRecipientName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = attempt.recipientUpiId,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = attempt.id,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = attempt.formattedAmount,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = semantic.alertContainer,
+                        border = BorderStroke(1.dp, semantic.alertBorder),
+                    ) {
+                        Text(
+                            text = "REAL UPI",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = semantic.alertContent,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = PaymentAmountValidator.formatTimestamp(attempt.timestampMillis),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = statusBg,
+                ) {
+                    Text(
+                        text = attempt.status.historyBadgeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = statusColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "Status not independently bank-verified",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+

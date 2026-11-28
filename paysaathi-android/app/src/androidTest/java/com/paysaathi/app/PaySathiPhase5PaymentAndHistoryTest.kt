@@ -129,12 +129,13 @@ class PaySathiPhase5PaymentAndHistoryTest {
         v1Helper.writableDatabase.close()
         v1Helper.close()
 
-        // Open v4 Room database using explicit MIGRATION_1_2, MIGRATION_2_3, and MIGRATION_3_4 (non-destructive)
+        // Open v5 Room database using explicit MIGRATION_1_2..MIGRATION_4_5 (non-destructive)
         val migratedDb = Room.databaseBuilder(context, PaySathiDatabase::class.java, dbName)
             .addMigrations(
                 PaySathiDatabase.MIGRATION_1_2,
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
+                PaySathiDatabase.MIGRATION_4_5,
             )
             .allowMainThreadQueries()
             .build()
@@ -162,6 +163,7 @@ class PaySathiPhase5PaymentAndHistoryTest {
                 PaySathiDatabase.MIGRATION_1_2,
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
+                PaySathiDatabase.MIGRATION_4_5,
             )
             .allowMainThreadQueries()
             .build()
@@ -265,6 +267,7 @@ class PaySathiPhase5PaymentAndHistoryTest {
                 PaySathiDatabase.MIGRATION_1_2,
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
+                PaySathiDatabase.MIGRATION_4_5,
             )
             .allowMainThreadQueries()
             .build()

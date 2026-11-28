@@ -165,9 +165,37 @@ fun AboutPaySathiScreen(
                             )
                         }
                         Text(
-                            text = "PaySathi operates strictly in offline demo simulation mode. It does NOT connect to live UPI servers, NPCI, banks, or payment gateways, and NEVER transfers real money.",
+                            text = "Simulated payments in PaySathi operate strictly offline in demo mode with no bank connections or money movement. When you explicitly choose 'Pay Using UPI App', PaySathi hands off payment authorization via Android UPI Intent to an installed UPI app on your device.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = semantic.cautionContent,
+                        )
+                    }
+                }
+            }
+
+            // Real UPI Intent Initiation Notice
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = semantic.alertContainer),
+                    border = BorderStroke(1.5.dp, semantic.alertBorder),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Real UPI App Initiation Notice",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = semantic.alertContent,
+                        )
+                        Text(
+                            text = "When initiating a real payment, authorization (UPI PIN and bank debit) occurs strictly inside your chosen external UPI app (such as PhonePe, Google Pay, BHIM, or Paytm). PaySathi does not connect to banks or NPCI servers and cannot independently verify bank settlement.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = semantic.alertContent,
                         )
                     }
                 }

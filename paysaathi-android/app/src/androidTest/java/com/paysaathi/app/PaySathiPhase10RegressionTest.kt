@@ -49,6 +49,7 @@ class PaySathiPhase10RegressionTest {
                 PaySathiDatabase.MIGRATION_1_2,
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
+                PaySathiDatabase.MIGRATION_4_5,
             )
             .build()
 
@@ -80,6 +81,7 @@ class PaySathiPhase10RegressionTest {
                 PaySathiDatabase.MIGRATION_1_2,
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
+                PaySathiDatabase.MIGRATION_4_5,
             )
             .build()
         val loaded = db2.simulatedTransactionDao().getTransactionById("PS-DEMO-REOPEN-1")

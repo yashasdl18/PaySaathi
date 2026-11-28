@@ -3,7 +3,9 @@ package com.paysaathi.app.ui.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.paysaathi.app.data.repository.RealPaymentRepository
 import com.paysaathi.app.data.repository.TransactionRepository
+import com.paysaathi.app.domain.model.RealPaymentAttempt
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.safety.QrRiskLevel
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -76,6 +79,8 @@ data class HistoryUiState(
     val validTotalPaise: Long = 0L,
     val allTransactions: List<SimulatedTransaction> = emptyList(),
     val transactions: List<SimulatedTransaction> = emptyList(),
+    val allRealAttempts: List<RealPaymentAttempt> = emptyList(),
+    val realAttempts: List<RealPaymentAttempt> = emptyList(),
 ) {
     val hasActiveFilters: Boolean
         get() = searchQuery.isNotBlank() ||
@@ -89,6 +94,7 @@ data class HistoryUiState(
 class HistoryViewModel(
     private val transactionRepository: TransactionRepository,
     private val timeProvider: () -> Long = { System.currentTimeMillis() },
+    private val realPaymentRepository: RealPaymentRepository? = null,
 ) : ViewModel() {
 
     private val searchQueryFlow = MutableStateFlow("")
@@ -126,17 +132,23 @@ class HistoryViewModel(
                 params.copy(refreshing = refreshing)
             }
 
+            val realAttemptsSource: Flow<List<RealPaymentAttempt>> =
+                realPaymentRepository?.observeAllAttempts() ?: flowOf(emptyList())
+
             combine(
                 transactionRepository.observeAllTransactions(),
                 transactionRepository.observeValidTotalPaise(),
+                realAttemptsSource,
                 filtersFlow,
-            ) { allTransactions, validTotalPaise, params ->
+            ) { allTransactions, validTotalPaise, allRealAttempts, params ->
                 val sortedAll = allTransactions.sortedByDescending { it.timestampMillis }
                 val filtered = filterAndSortTransactions(
                     transactions = sortedAll,
                     params = params,
                     nowMillis = timeProvider(),
                 )
+                val sortedReal = allRealAttempts.sortedByDescending { it.timestampMillis }
+                val filteredReal = filterRealAttempts(sortedReal, params.query)
                 HistoryUiState(
                     isLoading = false,
                     isRefreshing = params.refreshing,
@@ -156,6 +168,8 @@ class HistoryViewModel(
                     validTotalPaise = validTotalPaise,
                     allTransactions = sortedAll,
                     transactions = filtered,
+                    allRealAttempts = sortedReal,
+                    realAttempts = filteredReal,
                 )
             }.collect { nextState ->
                 _uiState.value = nextState
@@ -218,6 +232,10 @@ class HistoryViewModel(
                     params = params,
                     nowMillis = timeProvider(),
                 )
+                val latestReal = realPaymentRepository?.getAllAttemptsOnce()
+                    ?.sortedByDescending { it.timestampMillis }
+                    ?: emptyList()
+                val filteredReal = filterRealAttempts(latestReal, searchQueryFlow.value)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -231,6 +249,8 @@ class HistoryViewModel(
                         validTotalPaise = validTotal,
                         allTransactions = latest,
                         transactions = filtered,
+                        allRealAttempts = latestReal,
+                        realAttempts = filteredReal,
                     )
                 }
             } finally {
@@ -241,6 +261,24 @@ class HistoryViewModel(
 
     fun observeTransactionById(transactionId: String): Flow<SimulatedTransaction?> =
         transactionRepository.observeTransactionById(transactionId)
+
+    fun observeRealAttemptById(attemptId: String): Flow<RealPaymentAttempt?> =
+        realPaymentRepository?.observeAttemptById(attemptId) ?: flowOf(null)
+
+    private fun filterRealAttempts(
+        attempts: List<RealPaymentAttempt>,
+        rawQuery: String,
+    ): List<RealPaymentAttempt> {
+        val trimmedQuery = rawQuery.trim().lowercase()
+        if (trimmedQuery.isEmpty()) return attempts
+        return attempts.filter { attempt ->
+            (attempt.recipientName?.lowercase()?.contains(trimmedQuery) == true) ||
+                attempt.recipientUpiId.lowercase().contains(trimmedQuery) ||
+                attempt.id.lowercase().contains(trimmedQuery) ||
+                attempt.paySathiRef.lowercase().contains(trimmedQuery) ||
+                (attempt.transactionNote?.lowercase()?.contains(trimmedQuery) == true)
+        }
+    }
 
     private fun filterAndSortTransactions(
         transactions: List<SimulatedTransaction>,
@@ -338,11 +376,17 @@ class HistoryViewModel(
     }
 
     companion object {
-        fun provideFactory(transactionRepository: TransactionRepository): ViewModelProvider.Factory {
+        fun provideFactory(
+            transactionRepository: TransactionRepository,
+            realPaymentRepository: RealPaymentRepository? = null,
+        ): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return HistoryViewModel(transactionRepository = transactionRepository) as T
+                    return HistoryViewModel(
+                        transactionRepository = transactionRepository,
+                        realPaymentRepository = realPaymentRepository,
+                    ) as T
                 }
             }
         }

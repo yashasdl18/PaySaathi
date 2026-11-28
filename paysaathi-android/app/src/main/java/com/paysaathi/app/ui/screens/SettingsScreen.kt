@@ -79,6 +79,7 @@ import com.paysaathi.app.ui.theme.paySathiColors
 
 private enum class PendingDemoAction {
     CLEAR_TRANSACTIONS,
+    CLEAR_REAL_UPI_LOGS,
     CLEAR_NOTIFICATIONS,
     RESET_PREFERENCES,
     RESET_ALL_DEMO,
@@ -104,11 +105,13 @@ fun SettingsScreen(
     demoActionMessage: String? = null,
     demoTransactionCount: Int = 0,
     notificationCount: Int = 0,
+    realAttemptCount: Int = 0,
     onClearDemoTransactions: () -> Unit = {},
     onClearNotifications: () -> Unit = {},
     onResetPreferences: () -> Unit = {},
     onResetAllDemoData: () -> Unit = {},
     onGenerateSampleTransactions: (DemoSampleGenerationMode) -> Unit = {},
+    onClearRealUpiLogs: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val semantic = MaterialTheme.paySathiColors
@@ -413,7 +416,7 @@ fun SettingsScreen(
                         }
 
                         Text(
-                            text = "All payments, safety checks, charts, and exports in PaySathi run locally on your device for demonstration and learning. No real bank transfers or UPI money movements happen. Resetting demo data keeps your registered account and login session intact.",
+                            text = "Simulated payments, charts, and demo exports run locally on your device for learning. Choosing 'Pay Using UPI App' opens an external UPI app via Android Intent. Resetting demo data affects only simulated DEMO records and leaves your account and real UPI initiation logs intact.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -532,6 +535,14 @@ fun SettingsScreen(
                             subtitle = "$demoTransactionCount simulated record(s) currently stored",
                             enabled = !isDemoActionInProgress,
                             onClick = { pendingDemoAction = PendingDemoAction.CLEAR_TRANSACTIONS },
+                        )
+
+                        DemoActionRowButton(
+                            icon = Icons.Rounded.DeleteSweep,
+                            title = "Clear Real UPI Initiation Logs",
+                            subtitle = "$realAttemptCount external UPI initiation log(s) stored locally",
+                            enabled = !isDemoActionInProgress,
+                            onClick = { pendingDemoAction = PendingDemoAction.CLEAR_REAL_UPI_LOGS },
                         )
 
                         DemoActionRowButton(
@@ -716,8 +727,14 @@ fun SettingsScreen(
         val (title, body, confirmLabel, isDestructive) = when (action) {
             PendingDemoAction.CLEAR_TRANSACTIONS -> QuadDemoDialog(
                 title = "Reset Demo Transaction History?",
-                body = "This removes all simulated demo transactions from this device. Your user account, login session, notifications, and preferences remain untouched.",
+                body = "This removes all simulated demo transactions from this device. Your user account, login session, real UPI initiation logs, notifications, and preferences remain untouched.",
                 confirmLabel = "Reset Transactions",
+                isDestructive = true,
+            )
+            PendingDemoAction.CLEAR_REAL_UPI_LOGS -> QuadDemoDialog(
+                title = "Clear Real UPI Initiation Logs?",
+                body = "This removes local initiation logs for external UPI app launches from this device. It does not affect your actual bank or UPI app transaction history.",
+                confirmLabel = "Clear Logs",
                 isDestructive = true,
             )
             PendingDemoAction.CLEAR_NOTIFICATIONS -> QuadDemoDialog(
@@ -734,7 +751,7 @@ fun SettingsScreen(
             )
             PendingDemoAction.RESET_ALL_DEMO -> QuadDemoDialog(
                 title = "Reset All Demo Data?",
-                body = "This clears simulated demo transactions, clears in-app notifications, and resets app preferences. Your registered user account and active login session are preserved.",
+                body = "This clears simulated demo transactions, clears in-app notifications, and resets app preferences. Your registered user account, active login session, and real UPI initiation logs are preserved.",
                 confirmLabel = "Reset All Demo Data",
                 isDestructive = true,
             )
@@ -756,6 +773,7 @@ fun SettingsScreen(
                         pendingDemoAction = null
                         when (action) {
                             PendingDemoAction.CLEAR_TRANSACTIONS -> onClearDemoTransactions()
+                            PendingDemoAction.CLEAR_REAL_UPI_LOGS -> onClearRealUpiLogs()
                             PendingDemoAction.CLEAR_NOTIFICATIONS -> onClearNotifications()
                             PendingDemoAction.RESET_PREFERENCES -> onResetPreferences()
                             PendingDemoAction.RESET_ALL_DEMO -> onResetAllDemoData()

@@ -12,8 +12,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserEntity::class,
         SimulatedTransactionEntity::class,
         NotificationEntity::class,
+        RealPaymentAttemptEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class PaySathiDatabase : RoomDatabase() {
@@ -21,6 +22,7 @@ abstract class PaySathiDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun simulatedTransactionDao(): SimulatedTransactionDao
     abstract fun notificationDao(): NotificationDao
+    abstract fun realPaymentAttemptDao(): RealPaymentAttemptDao
 
     companion object {
         private const val DATABASE_NAME = "paysathi_local.db"
@@ -101,6 +103,43 @@ abstract class PaySathiDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `real_upi_attempts` (
+                        `id` TEXT NOT NULL,
+                        `paySathiRef` TEXT NOT NULL,
+                        `recipientName` TEXT,
+                        `recipientUpiId` TEXT NOT NULL,
+                        `amountPaise` INTEGER NOT NULL,
+                        `currency` TEXT NOT NULL,
+                        `transactionNote` TEXT,
+                        `merchantCode` TEXT,
+                        `qrTransactionRef` TEXT,
+                        `timestampMillis` INTEGER NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `paymentMethod` TEXT NOT NULL,
+                        `isDemo` INTEGER NOT NULL,
+                        `rawResponseSummary` TEXT,
+                        `externalTxnRef` TEXT,
+                        `safetyRiskLevel` TEXT,
+                        `safetyRiskScore` INTEGER,
+                        `safetyWarningSummary` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_real_upi_attempts_status` ON `real_upi_attempts` (`status`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_real_upi_attempts_timestampMillis` ON `real_upi_attempts` (`timestampMillis`)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: PaySathiDatabase? = null
 
@@ -111,7 +150,12 @@ abstract class PaySathiDatabase : RoomDatabase() {
                     PaySathiDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                    )
                     .build()
                     .also { instance = it }
             }
