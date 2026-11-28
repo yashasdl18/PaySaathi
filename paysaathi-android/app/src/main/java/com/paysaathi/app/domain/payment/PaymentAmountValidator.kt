@@ -24,6 +24,10 @@ object PaymentAmountValidator {
     const val MAX_SIMULATED_AMOUNT_PAISE: Long = 10_000_000L // ₹1,00,000.00
     private val AMOUNT_SYNTAX_REGEX = Regex("^\\d+(?:\\.\\d+)?$")
     private val MAX_AMOUNT_DECIMAL = BigDecimal("100000.00")
+    private val TIMESTAMP_FORMATTER = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat =
+            SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH)
+    }
 
     fun parseAndValidate(rawInput: String?): AmountValidationResult {
         val trimmed = rawInput?.trim().orEmpty()
@@ -97,7 +101,8 @@ object PaymentAmountValidator {
     }
 
     fun formatTimestamp(timestampMillis: Long): String {
-        val formatter = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH)
+        val formatter = TIMESTAMP_FORMATTER.get()
+            ?: SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH)
         return formatter.format(Date(timestampMillis))
     }
 }

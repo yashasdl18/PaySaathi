@@ -40,11 +40,9 @@ import androidx.compose.ui.unit.dp
 import com.paysaathi.app.BuildConfig
 import com.paysaathi.app.ui.components.PaySathiLogoMark
 import com.paysaathi.app.ui.theme.CautionAmber
-import com.paysaathi.app.ui.theme.CautionAmberBg
-import com.paysaathi.app.ui.theme.CautionAmberBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +50,7 @@ fun AboutPaySathiScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     Scaffold(
         topBar = {
             TopAppBar(
@@ -121,13 +120,13 @@ fun AboutPaySathiScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = TealAccentContainer,
+                                color = semantic.tealContainer,
                             ) {
                                 Text(
                                     text = "DEMO ONLY",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = TealAccent,
+                                    color = semantic.tealText,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
@@ -140,8 +139,8 @@ fun AboutPaySathiScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = CautionAmberBg),
-                    border = BorderStroke(1.5.dp, CautionAmberBorder),
+                    colors = CardDefaults.cardColors(containerColor = semantic.cautionContainer),
+                    border = BorderStroke(1.5.dp, semantic.cautionBorder),
                 ) {
                     Column(
                         modifier = Modifier
@@ -162,13 +161,13 @@ fun AboutPaySathiScreen(
                                 text = "Demo-Mode & No Real Money Notice",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF78350F),
+                                color = semantic.cautionContent,
                             )
                         }
                         Text(
                             text = "PaySathi operates strictly in offline demo simulation mode. It does NOT connect to live UPI servers, NPCI, banks, or payment gateways, and NEVER transfers real money.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF78350F),
+                            color = semantic.cautionContent,
                         )
                     }
                 }

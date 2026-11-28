@@ -47,6 +47,10 @@ data class TransactionInsights(
 object TransactionInsightsCalculator {
 
     private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
+    private val DAY_FORMATTER = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat =
+            SimpleDateFormat("dd MMM", Locale.ENGLISH)
+    }
 
     fun filterByPeriod(
         transactions: List<SimulatedTransaction>,
@@ -114,7 +118,7 @@ object TransactionInsightsCalculator {
         val lowRiskCount = scoped.count { it.safetyRiskLevel == QrRiskLevel.LOW_RISK_INDICATORS }
         val unclassifiedCount = scoped.count { it.safetyRiskLevel == null }
 
-        val dayFormatter = SimpleDateFormat("dd MMM", Locale.ENGLISH)
+        val dayFormatter = DAY_FORMATTER.get() ?: SimpleDateFormat("dd MMM", Locale.ENGLISH)
         val dailySeries = scoped
             .groupBy { dayStartMillis(it.timestampMillis) }
             .toSortedMap()

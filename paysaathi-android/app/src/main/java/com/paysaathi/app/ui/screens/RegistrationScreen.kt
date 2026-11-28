@@ -47,8 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.validation.AuthValidator
 import com.paysaathi.app.ui.components.PaySathiPrimaryButton
 import com.paysaathi.app.ui.components.PaySathiTextField
-import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,6 +65,7 @@ fun RegistrationScreen(
     onNavigateToLogin: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     val focusManager = LocalFocusManager.current
     var fullName by remember { mutableStateOf("") }
     var mobile by remember { mutableStateOf("") }
@@ -135,12 +135,12 @@ fun RegistrationScreen(
             if (registerError != null) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = AlertRedBg,
+                    color = semantic.alertContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = registerError,
-                        color = AlertRed,
+                        color = semantic.alertContent,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(14.dp),
                     )

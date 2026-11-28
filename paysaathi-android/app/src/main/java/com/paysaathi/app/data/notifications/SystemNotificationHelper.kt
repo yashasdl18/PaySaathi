@@ -63,7 +63,7 @@ object SystemNotificationHelper {
         try {
             ensureChannel(context)
             val androidNotification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(R.drawable.ic_notification_shield)
                 .setContentTitle(notification.title)
                 .setContentText(notification.message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(notification.message))

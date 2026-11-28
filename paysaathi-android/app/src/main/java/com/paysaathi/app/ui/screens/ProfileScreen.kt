@@ -317,7 +317,7 @@ fun ProfileScreen(
             title = { Text("Help & Support", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "PaySathi Phase 2 stores your demo profile and encrypted session locally on your phone. " +
+                    "PaySathi stores your demo profile and encrypted session locally on your phone. " +
                         "For real cybercrime emergencies in India, dial 1930 or visit cybercrime.gov.in."
                 )
             },
@@ -335,7 +335,7 @@ fun ProfileScreen(
             title = { Text("About PaySathi", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "PaySathi — Your Digital Payments Safety Companion (v1.0.0).\n\n" +
+                    "PaySathi — Your Digital Payments Safety Companion (v${BuildConfig.VERSION_NAME}).\n\n" +
                         "Local Demo Persistence & Offline QR Safety Checks. Designed with senior-friendly clarity, high contrast, and safety-first workflows."
                 )
             },
@@ -444,7 +444,7 @@ private fun EditProfileDialog(
                     value = "+91 $mobileNumber",
                     onValueChange = {},
                     label = { Text("Mobile Number") },
-                    supportingText = { Text("Mobile number is read-only in Phase 2.") },
+                    supportingText = { Text("Mobile number cannot be edited in local demo mode.") },
                     singleLine = true,
                     enabled = false,
                     readOnly = true,

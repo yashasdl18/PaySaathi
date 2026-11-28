@@ -70,12 +70,20 @@ object TransactionCsvExporter {
     }
 
     fun escapeCsvField(raw: String): String {
-        val needsQuotes = raw.contains(',') ||
-            raw.contains('"') ||
-            raw.contains('\n') ||
-            raw.contains('\r')
-        if (!needsQuotes) return raw
-        val escaped = raw.replace("\"", "\"\"")
+        val neutralized = if (
+            raw.isNotEmpty() &&
+            raw[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')
+        ) {
+            "'$raw"
+        } else {
+            raw
+        }
+        val needsQuotes = neutralized.contains(',') ||
+            neutralized.contains('"') ||
+            neutralized.contains('\n') ||
+            neutralized.contains('\r')
+        if (!needsQuotes) return neutralized
+        val escaped = neutralized.replace("\"", "\"\"")
         return "\"$escaped\""
     }
 }

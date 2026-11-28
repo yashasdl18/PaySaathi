@@ -47,13 +47,10 @@ import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
-import com.paysaathi.app.ui.theme.AlertRedBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
-import com.paysaathi.app.ui.theme.SafeEmeraldBorder
 import com.paysaathi.app.ui.theme.TealAccent
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @Composable
 fun PaymentResultScreen(
@@ -68,10 +65,12 @@ fun PaymentResultScreen(
         onGoToHome()
     }
 
+    val semantic = MaterialTheme.paySathiColors
     val isSuccess = transaction.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
-    val statusBg = if (isSuccess) SafeEmeraldBg else AlertRedBg
-    val statusBorder = if (isSuccess) SafeEmeraldBorder else AlertRedBorder
-    val statusColor = if (isSuccess) SafeEmerald else AlertRed
+    val statusBg = if (isSuccess) semantic.safeContainer else semantic.alertContainer
+    val statusBorder = if (isSuccess) semantic.safeBorder else semantic.alertBorder
+    val statusContentColor = if (isSuccess) semantic.safeContent else semantic.alertContent
+    val statusIconBg = if (isSuccess) SafeEmerald else AlertRed
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -100,7 +99,7 @@ fun PaymentResultScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = statusColor,
+                        color = statusIconBg,
                         modifier = Modifier.size(68.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -138,7 +137,7 @@ fun PaymentResultScreen(
                         },
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = statusColor,
+                        color = statusContentColor,
                         textAlign = TextAlign.Center,
                     )
 
@@ -146,7 +145,7 @@ fun PaymentResultScreen(
                         text = transaction.formattedAmount,
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = NavyPrimary,
+                        color = semantic.navyText,
                     )
 
                     Text(
@@ -157,7 +156,7 @@ fun PaymentResultScreen(
                                 ?: "Simulated payment failure. No money was transferred."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = statusColor,
+                        color = statusContentColor,
                         textAlign = TextAlign.Center,
                         fontWeight = FontWeight.Medium,
                     )
@@ -253,18 +252,18 @@ fun PaymentResultScreen(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 52.dp),
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.5.dp, TealAccent),
+                    border = BorderStroke(1.5.dp, semantic.tealText),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.QrCodeScanner,
                         contentDescription = null,
-                        tint = TealAccent,
+                        tint = semantic.tealText,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Make Another Payment",
                         fontWeight = FontWeight.Bold,
-                        color = TealAccent,
+                        color = semantic.tealText,
                     )
                 }
 

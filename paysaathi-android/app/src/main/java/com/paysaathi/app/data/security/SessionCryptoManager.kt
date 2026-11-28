@@ -57,7 +57,7 @@ class AndroidKeystoreSessionCipher(
 
             val buffer = ByteBuffer.wrap(payload)
             val ivLength = buffer.get().toInt() and 0xFF
-            if (ivLength <= 0 || ivLength > payload.size - 1) return null
+            if (ivLength !in 12..16 || ivLength >= payload.size - 1) return null
 
             val iv = ByteArray(ivLength)
             buffer.get(iv)

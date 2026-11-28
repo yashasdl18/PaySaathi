@@ -24,5 +24,5 @@ sealed class PaySaathiRoute(val route: String, val title: String, val targetPhas
     data object FraudReputation : PaySaathiRoute("fraud_reputation", "Fraud Reputation Reports", 5)
     data object SafetyKit : PaySaathiRoute("safety_kit", "Safety Kit (Recovery)", 6)
     data object FamilySafetyCircle : PaySaathiRoute("family_circle", "Family Safety Circle", 6)
-    data object Settings : PaySaathiRoute("settings", "Security, Biometrics & Settings", 6)
+    data object Settings : PaySaathiRoute("settings", "Security & Settings", 6)
 }

@@ -36,10 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
-import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @Composable
 fun PaymentProcessingScreen(
@@ -50,6 +47,7 @@ fun PaymentProcessingScreen(
 ) {
     // Safely block back navigation while local simulation is in flight
     BackHandler(enabled = true) {}
+    val semantic = MaterialTheme.paySathiColors
 
     val infiniteTransition = rememberInfiniteTransition(label = "processing_pulse")
     val pulseScale by infiniteTransition.animateFloat(
@@ -84,13 +82,13 @@ fun PaymentProcessingScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = TealAccentContainer,
+                    color = semantic.tealContainer,
                 ) {
                     Text(
                         text = "DEMO MODE",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = TealAccent,
+                        color = semantic.tealText,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     )
                 }
@@ -101,20 +99,20 @@ fun PaymentProcessingScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = NavyPrimaryContainer,
+                        color = semantic.navyContainer,
                         modifier = Modifier
                             .size(92.dp)
                             .scale(pulseScale),
                     ) {}
                     CircularProgressIndicator(
                         modifier = Modifier.size(86.dp),
-                        color = TealAccent,
+                        color = semantic.tealText,
                         strokeWidth = 4.dp,
                     )
                     Icon(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
-                        tint = NavyPrimary,
+                        tint = semantic.navyText,
                         modifier = Modifier.size(34.dp),
                     )
                 }
@@ -124,14 +122,14 @@ fun PaymentProcessingScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
-                    color = NavyPrimary,
+                    color = semantic.navyText,
                 )
 
                 Text(
                     text = formattedAmount,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = TealAccent,
+                    color = semantic.tealText,
                 )
 
                 Text(

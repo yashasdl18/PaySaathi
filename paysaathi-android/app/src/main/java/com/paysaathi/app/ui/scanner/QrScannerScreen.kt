@@ -92,13 +92,9 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
-import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
-import com.paysaathi.app.ui.theme.CautionAmber
-import com.paysaathi.app.ui.theme.CautionAmberBg
 import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
 import com.paysaathi.app.ui.theme.TealAccent
+import com.paysaathi.app.ui.theme.paySathiColors
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.Flow
 
@@ -200,11 +196,13 @@ internal fun QrScannerHost(
                 hasCameraPermission = grantedNow
                 scannerState = stateMachine.onResume(hasCameraPermission = grantedNow)
             } else if (event == Lifecycle.Event.ON_STOP) {
+                runCatching { boundCamera?.cameraControl?.enableTorch(false) }
                 torchEnabled = false
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            runCatching { boundCamera?.cameraControl?.enableTorch(false) }
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
@@ -241,8 +239,10 @@ internal fun QrScannerHost(
                         IconButton(
                             onClick = {
                                 val nextTorch = !torchEnabled
-                                torchEnabled = nextTorch
-                                boundCamera?.cameraControl?.enableTorch(nextTorch)
+                                val applied = runCatching {
+                                    boundCamera?.cameraControl?.enableTorch(nextTorch)
+                                }.isSuccess
+                                torchEnabled = if (applied) nextTorch else false
                             },
                         ) {
                             Icon(
@@ -321,6 +321,7 @@ internal fun QrScannerHost(
                             },
                             onCameraError = { message ->
                                 hasFlashUnit = false
+                                torchEnabled = false
                                 boundCamera = null
                                 scannerState = stateMachine.onCameraUnavailable(message)
                             },
@@ -612,16 +613,17 @@ internal fun CameraPermissionRequiredView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                val semantic = MaterialTheme.paySathiColors
                 Surface(
                     shape = CircleShape,
-                    color = NavyPrimaryContainer,
+                    color = semantic.navyContainer,
                     modifier = Modifier.size(72.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.CameraAlt,
                             contentDescription = null,
-                            tint = NavyPrimary,
+                            tint = semantic.navyText,
                             modifier = Modifier.size(36.dp),
                         )
                     }
@@ -654,7 +656,10 @@ internal fun CameraPermissionRequiredView(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 52.dp),
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NavyPrimary,
+                            contentColor = Color.White,
+                        ),
                     ) {
                         Icon(Icons.Rounded.Settings, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -667,7 +672,10 @@ internal fun CameraPermissionRequiredView(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 52.dp),
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TealAccent),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TealAccent,
+                            contentColor = Color.White,
+                        ),
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -697,8 +705,9 @@ internal fun ScannerStatusMessageView(
     onScanAgain: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val bgColor = if (isWarning) CautionAmberBg else AlertRedBg
-    val tintColor = if (isWarning) CautionAmber else AlertRed
+    val semantic = MaterialTheme.paySathiColors
+    val bgColor = if (isWarning) semantic.cautionContainer else semantic.alertContainer
+    val tintColor = if (isWarning) semantic.cautionContent else semantic.alertContent
 
     Column(
         modifier = Modifier

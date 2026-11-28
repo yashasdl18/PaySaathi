@@ -42,15 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.safety.QrRiskLevel
-import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
-import com.paysaathi.app.ui.theme.AlertRedBorder
 import com.paysaathi.app.ui.theme.CautionAmber
-import com.paysaathi.app.ui.theme.CautionAmberBg
-import com.paysaathi.app.ui.theme.CautionAmberBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
 import com.paysaathi.app.ui.theme.TealAccent
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,6 +58,7 @@ fun PaymentConfirmationScreen(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     val recipientDisplay = draft.qrDetails.payeeName?.takeIf { it.isNotBlank() }
         ?: "Not provided in QR"
 
@@ -97,8 +93,8 @@ fun PaymentConfirmationScreen(
             // Mandatory simulation disclaimer banner
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = CautionAmberBg),
-                border = BorderStroke(1.5.dp, CautionAmberBorder),
+                colors = CardDefaults.cardColors(containerColor = semantic.cautionContainer),
+                border = BorderStroke(1.5.dp, semantic.cautionBorder),
             ) {
                 Row(
                     modifier = Modifier
@@ -120,13 +116,13 @@ fun PaymentConfirmationScreen(
                             text = "DEMO MODE",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF78350F),
+                            color = semantic.cautionContent,
                         )
                         Text(
                             text = "This is a simulated transaction. No real money will be transferred.",
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF78350F),
+                            color = semantic.cautionContent,
                         )
                     }
                 }
@@ -134,9 +130,9 @@ fun PaymentConfirmationScreen(
 
             if (draft.safetyResult.riskLevel != QrRiskLevel.LOW_RISK_INDICATORS) {
                 val isHigh = draft.safetyResult.riskLevel == QrRiskLevel.HIGH_RISK
-                val warnBg = if (isHigh) AlertRedBg else CautionAmberBg
-                val warnBorder = if (isHigh) AlertRedBorder else CautionAmberBorder
-                val warnColor = if (isHigh) AlertRed else Color(0xFF78350F)
+                val warnBg = if (isHigh) semantic.alertContainer else semantic.cautionContainer
+                val warnBorder = if (isHigh) semantic.alertBorder else semantic.cautionBorder
+                val warnColor = if (isHigh) semantic.alertContent else semantic.cautionContent
 
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -175,13 +171,13 @@ fun PaymentConfirmationScreen(
             if (processingError != null) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = AlertRedBg),
-                    border = BorderStroke(1.dp, AlertRedBorder),
+                    colors = CardDefaults.cardColors(containerColor = semantic.alertContainer),
+                    border = BorderStroke(1.dp, semantic.alertBorder),
                 ) {
                     Text(
                         text = processingError,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = AlertRed,
+                        color = semantic.alertContent,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(14.dp),
                     )
@@ -291,14 +287,14 @@ fun PaymentConfirmationScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = NavyPrimaryContainer,
+                            color = semantic.navyContainer,
                             modifier = Modifier.size(38.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.VerifiedUser,
                                     contentDescription = null,
-                                    tint = NavyPrimary,
+                                    tint = semantic.navyText,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }

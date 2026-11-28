@@ -31,10 +31,44 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
+    val keystoreProps = Properties().apply {
+        val ksFile = rootProject.file("keystore.properties")
+        if (ksFile.exists()) {
+            ksFile.inputStream().use { load(it) }
+        }
+    }
+    val releaseStorePath = System.getenv("PAYSAATHI_KEYSTORE_PATH")
+        ?: keystoreProps.getProperty("storeFile")
+    val releaseStorePassword = System.getenv("PAYSAATHI_KEYSTORE_PASSWORD")
+        ?: keystoreProps.getProperty("storePassword")
+    val releaseKeyAlias = System.getenv("PAYSAATHI_KEY_ALIAS")
+        ?: keystoreProps.getProperty("keyAlias")
+    val releaseKeyPassword = System.getenv("PAYSAATHI_KEY_PASSWORD")
+        ?: keystoreProps.getProperty("keyPassword")
+    val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank() &&
+        rootProject.file(releaseStorePath).exists()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

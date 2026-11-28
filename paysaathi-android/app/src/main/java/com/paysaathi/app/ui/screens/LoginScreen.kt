@@ -48,10 +48,7 @@ import com.paysaathi.app.ui.auth.AuthUiState
 import com.paysaathi.app.ui.components.PaySathiLogoMark
 import com.paysaathi.app.ui.components.PaySathiPrimaryButton
 import com.paysaathi.app.ui.components.PaySathiTextField
-import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
-import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +59,7 @@ fun LoginScreen(
     onNavigateToRegister: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     val focusManager = LocalFocusManager.current
     var mobile by remember(authState.prefilledMobileAfterRegister, authState.registrationSuccessBanner) {
         mutableStateOf(
@@ -131,12 +129,12 @@ fun LoginScreen(
             if (authState.registrationSuccessBanner != null) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = SafeEmeraldBg,
+                    color = semantic.safeContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = authState.registrationSuccessBanner,
-                        color = SafeEmerald,
+                        color = semantic.safeContent,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(14.dp),
                     )
@@ -146,12 +144,12 @@ fun LoginScreen(
             if (authState.loginError != null) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = AlertRedBg,
+                    color = semantic.alertContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = authState.loginError,
-                        color = AlertRed,
+                        color = semantic.alertContent,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(14.dp),
                     )
@@ -261,7 +259,7 @@ fun LoginScreen(
             title = { Text("Local Demo Password Help", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "PaySathi Phase 2 uses local demo authentication saved on this device without OTP or server recovery. " +
+                    text = "PaySathi uses local demo authentication saved on this device without OTP or server recovery. " +
                         "You can sign in with any account you registered on this phone, or use the preloaded demo account (9876543210 / PaySathi1)."
                 )
             },

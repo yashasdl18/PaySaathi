@@ -29,12 +29,18 @@ object AndroidExportHelper {
         return dir
     }
 
+    private fun sanitizeFilename(rawFilename: String, fallback: String): String {
+        val base = File(rawFilename).name.trim()
+        return if (base.isEmpty() || base == "." || base == "..") fallback else base
+    }
+
     fun writeTextFileToCache(
         context: Context,
         filename: String,
         content: String,
     ): File {
-        val file = File(ensureExportsDir(context), filename)
+        val safeName = sanitizeFilename(filename, "paysathi_demo_export.txt")
+        val file = File(ensureExportsDir(context), safeName)
         file.writeText(content, Charsets.UTF_8)
         return file
     }
@@ -45,7 +51,8 @@ object AndroidExportHelper {
         insights: TransactionInsights,
         exportedAtMillis: Long = System.currentTimeMillis(),
     ): File {
-        val file = File(ensureExportsDir(context), filename)
+        val safeName = sanitizeFilename(filename, "paysathi_demo_insights_report.pdf")
+        val file = File(ensureExportsDir(context), safeName)
         file.outputStream().use { stream ->
             writePdfSummaryToStream(stream, insights, exportedAtMillis)
         }
@@ -85,9 +92,11 @@ object AndroidExportHelper {
         exportedAtMillis: Long = System.currentTimeMillis(),
     ) {
         val pdfDocument = PdfDocument()
-        val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // A4 points
-        val page = pdfDocument.startPage(pageInfo)
-        val canvas = page.canvas
+        val pageWidth = 595
+        val pageHeight = 842 // A4 points
+        val leftX = 44f
+        val maxWidth = 507f
+        val maxBottomY = 785f
 
         val headerPaint = Paint().apply {
             color = Color.rgb(11, 37, 69) // NavyPrimary
@@ -120,8 +129,11 @@ object AndroidExportHelper {
             isAntiAlias = true
         }
 
-        val leftX = 44f
-        val maxWidth = 507f
+        var pageNumber = 1
+        var currentPage = pdfDocument.startPage(
+            PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+        )
+        var canvas = currentPage.canvas
         var y = 56f
 
         canvas.drawText("PaySathi — Transaction Insights Summary", leftX, y, headerPaint)
@@ -144,12 +156,23 @@ object AndroidExportHelper {
             }
             val wrapped = wrapLine(line, paintToUse, maxWidth)
             for (segment in wrapped) {
+                if (y > maxBottomY) {
+                    canvas.drawText("PaySathi Demo Report · Page $pageNumber", leftX, 816f, mutedPaint)
+                    pdfDocument.finishPage(currentPage)
+                    pageNumber += 1
+                    currentPage = pdfDocument.startPage(
+                        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+                    )
+                    canvas = currentPage.canvas
+                    y = 56f
+                }
                 canvas.drawText(segment, leftX, y, paintToUse)
                 y += 18f
             }
         }
 
-        pdfDocument.finishPage(page)
+        canvas.drawText("PaySathi Demo Report · Page $pageNumber", leftX, 816f, mutedPaint)
+        pdfDocument.finishPage(currentPage)
         try {
             pdfDocument.writeTo(outputStream)
         } finally {
