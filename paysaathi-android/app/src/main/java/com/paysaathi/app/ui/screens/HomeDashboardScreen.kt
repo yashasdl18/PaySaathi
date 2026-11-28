@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.model.DashboardTransactionStats
+import com.paysaathi.app.domain.model.RealPaymentAttempt
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
@@ -67,6 +68,7 @@ import com.paysaathi.app.ui.components.QuickActionTile
 import com.paysaathi.app.ui.components.SectionHeader
 import com.paysaathi.app.ui.components.SecurityOverviewCard
 import com.paysaathi.app.ui.theme.AlertRed
+import com.paysaathi.app.ui.theme.CautionAmber
 import com.paysaathi.app.ui.theme.paySathiColors
 import java.util.Calendar
 
@@ -91,6 +93,9 @@ fun HomeDashboardScreen(
     onTransactionClick: (String) -> Unit = {},
     currentHourOfDay: Int = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
     onOpenInsights: () -> Unit = {},
+    interruptedRealAttempts: List<RealPaymentAttempt> = emptyList(),
+    onOpenInterruptedAttempt: (String) -> Unit = {},
+    onOpenRealHistory: () -> Unit = {},
 ) {
     val displayName = userName.trim().ifEmpty { "User" }
     val greetingPrefix = remember(currentHourOfDay) { greetingPrefixForHour(currentHourOfDay) }
@@ -177,6 +182,87 @@ fun HomeDashboardScreen(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(38.dp),
                         )
+                    }
+                }
+            }
+        }
+
+        // Interrupted Real UPI Attempt Recovery Notice (only when interrupted unreviewed attempts exist)
+        val unreviewedInterrupted = interruptedRealAttempts.filter { !it.hasUserObservation }
+        if (unreviewedInterrupted.isNotEmpty()) {
+            val latestInterrupted = unreviewedInterrupted.first()
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = semantic.cautionContainer),
+                    border = BorderStroke(1.5.dp, semantic.cautionBorder),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ErrorOutline,
+                                contentDescription = null,
+                                tint = CautionAmber,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = if (unreviewedInterrupted.size == 1) {
+                                    "Interrupted Real UPI Attempt Detected"
+                                } else {
+                                    "${unreviewedInterrupted.size} Interrupted Real UPI Attempts Detected"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = semantic.cautionContent,
+                            )
+                        }
+                        Text(
+                            text = "${latestInterrupted.displayRecipientName} · ${latestInterrupted.formattedAmount} (${latestInterrupted.status.displayLabel}). Check your external UPI app or bank statement before attempting another payment.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = semantic.cautionContent,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { onOpenInterruptedAttempt(latestInterrupted.id) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 46.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.25.dp, semantic.cautionBorder),
+                            ) {
+                                Text(
+                                    text = "Check & Record Status",
+                                    fontWeight = FontWeight.Bold,
+                                    color = semantic.cautionContent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onOpenRealHistory,
+                                modifier = Modifier.defaultMinSize(minHeight = 46.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.25.dp, semantic.cautionBorder),
+                            ) {
+                                Text(
+                                    text = "Real History",
+                                    fontWeight = FontWeight.Bold,
+                                    color = semantic.cautionContent,
+                                )
+                            }
+                        }
                     }
                 }
             }

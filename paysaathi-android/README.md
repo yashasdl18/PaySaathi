@@ -26,11 +26,13 @@
 4. **Simulated UPI Payment Flow (DEMO) & Real UPI Intent Initiation (REAL)**
    - **Demo Simulation (`DEMO PAYMENT`):** Full local step-by-step practice flow (**Preview → Confirmation → Processing → Receipt Result → History**) stored in Room (`simulated_transactions`, `isDemo = true`). Failed payments can be retried cleanly without creating duplicates, and totals exclude failed attempts.
    - **Real UPI App Initiation (`REAL PAYMENT`):** After QR validation and safety checks (including mandatory high-risk acknowledgment), users can choose **Pay Using UPI App**, review a dedicated real-payment warning screen, and tap **Continue to UPI App** to open any installed compatible UPI app (PhonePe, Google Pay, BHIM, Paytm, etc.) via Android's implicit `ACTION_VIEW` `upi://pay` Intent.
-   - **Strict Ledger Separation & Unverified Status Honesty:** Real UPI initiations are stored separately in Room (`real_upi_attempts`, `isDemo = false`) and never inflate Demo totals, charts, or CSV demo exports. Returned UPI responses are parsed conservatively and labeled as **unverified** (`Payment status not independently verified`), never assuming bank settlement on ambiguous/cancelled returns.
+   - **Strict Ledger Separation & Unverified Status Model:** Real UPI initiations are stored separately in Room (`real_upi_attempts`, `isDemo = false`) and never inflate Demo totals, charts, or CSV demo exports. PaySathi classifies returned responses conservatively (`Success Response (Unverified)`, `Failure Response (Unverified)`, `Pending / Unknown`, `Returned Without Confirmation`, `Launch Failed`, `Interrupted — Status Unknown`) and always displays **"Payment status not independently verified"**.
+   - **Interrupted Attempt Recovery & Duplicate Prevention:** Duplicate launch locks, reference tracking (`launchedRequestRefs`), and state-guarded DAO updates prevent double launches or duplicate callback overwrites. On startup, unfinished `INITIATED` records left behind by app termination/process death transition idempotently to `UNKNOWN_AFTER_INTERRUPTION` with a Home Dashboard recovery banner.
+   - **Safe Manual Verification Guidance & User-Reported Notes:** For ambiguous, pending, interrupted, or unverified outcomes, PaySathi provides step-by-step verification instructions, an **Open UPI App to Check History** shortcut (opening only the external app's home screen with no payment Intent), and an optional **User-Reported Status** checklist (`User-ReportedPaymentStatus` notes) that never overwrites PaySathi's unverified status.
 5. **Transaction History, Details & Insights Analytics**
-   - Search by recipient, UPI ID, note, ID, or PaySathi Demo Reference.
-   - Filter by status, risk level, date window, and amount tier, plus multiple sort orders.
-   - Offline Insights screen with period selectors (`All Time`, `Last 7 Days`, `Last 30 Days`, `This Month`), Canvas bar/risk-breakdown charts, and top metrics.
+   - Separate tabs for **Demo Ledger** and **Real UPI Attempts**.
+   - Search across recipient, UPI ID, note, ID, `paySathiRef`, and `externalTxnRef`, filter by Real UPI status (`Interrupted`, `Pending / Unknown`, `Returned`, `Success (Unverified)`, `Failed (Unverified)`, etc.), sort (`Newest`, `Oldest`, `Amount High–Low`, `Amount Low–High`), and filter Demo records by status, risk level, date, and amount.
+   - Offline Insights screen with period selectors (`All Time`, `Last 7 Days`, `Last 30 Days`, `This Month`), Canvas bar/risk-breakdown charts, and top metrics (strictly Demo Ledger only).
 6. **CSV, PDF & Plain-Text Exports**
    - Export simulated transactions to RFC-4180 CSV (with spreadsheet formula-injection neutralization) and Insights reports to multi-page A4 PDF or plain text via Android Storage Access Framework (SAF) or cache + `FileProvider` share intents—zero external storage permissions required.
 7. **Notifications, Security Center & Accessibility Settings**
@@ -44,28 +46,29 @@
 
 - **Language & UI:** Kotlin, Jetpack Compose, Material 3 (`PaySaathiTheme` with custom semantic light/dark palettes and dynamic typography scaling)
 - **Architecture:** MVVM + Repository pattern + pure-Kotlin domain engines
-- **Local Persistence:** Room (`PaySathiDatabase` v5 with explicit `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` — non-destructive) & Jetpack DataStore Preferences
+- **Local Persistence:** Room (`PaySathiDatabase` v6 with explicit `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5`, `MIGRATION_5_6` — non-destructive) & Jetpack DataStore Preferences
 - **Security:** `AndroidKeystore` (`AES/GCM/NoPadding`) + salted `PBKDF2WithHmacSHA256`
 - **Camera & QR:** AndroidX CameraX + Google ML Kit Barcode Scanning (on-device bundled model)
 - **Min / Target SDK:** `minSdk 26` · `targetSdk 35` · `compileSdk 35` · JVM 17
 
 ### Project Layout (`app/src/main/java/com/paysaathi/app/`)
-- `data/local/` — Room database (`PaySathiDatabase` v5), entities (`UserEntity`, `SimulatedTransactionEntity`, `NotificationEntity`, `RealPaymentAttemptEntity`), DAOs, Session & Settings DataStores
+- `data/local/` — Room database (`PaySathiDatabase` v6), entities (`UserEntity`, `SimulatedTransactionEntity`, `NotificationEntity`, `RealPaymentAttemptEntity`), DAOs, Session & Settings DataStores
 - `data/repository/` — `AuthRepository`, `UserRepository`, `TransactionRepository`, `RealPaymentRepository`, `NotificationRepository`
-- `data/upi/` — `AndroidUpiUriHelper` (`Uri.Builder`), `UpiIntentLauncher` / `AndroidUpiIntentLauncher`
+- `data/upi/` — `AndroidUpiUriHelper` (`Uri.Builder`), `UpiIntentLauncher` / `AndroidUpiIntentLauncher` (UPI payment handoff + safe home-launcher discovery for manual history checks)
 - `data/security/` — `PasswordHasher`, `SessionCryptoManager`
 - `data/export/` & `data/notifications/` — `AndroidExportHelper`, `SystemNotificationHelper`
-- `domain/` — `UpiQrParser`, `QrSafetyAnalyzer`, `PaymentAmountValidator`, `RealPaymentIntentBuilder`, `RealUpiResponseParser`, `TransactionInsightsCalculator`, `TransactionCsvExporter`, `InsightsReportExporter`, `AuthValidator`, pure models
-- `ui/` — Navigation (`PaySaathiNavHost`, `MainHomeShell`), ViewModels (including `RealPaymentViewModel`), Dashboard, QR Scanner, Demo & Real UPI Payment Flows, History/Details, Insights, Notifications, Security Center, Profile, Settings, About, Theme
+- `domain/` — `UpiQrParser`, `QrSafetyAnalyzer`, `PaymentAmountValidator`, `RealPaymentIntentBuilder`, `RealUpiResponseParser` (defensive case-insensitive/percent-decoded/conflict-aware parser stripping sensitive keys), `TransactionInsightsCalculator`, `TransactionCsvExporter`, `InsightsReportExporter`, `AuthValidator`, pure models
+- `ui/` — Navigation (`PaySathiNavHost`, `MainHomeShell`), ViewModels (including `RealPaymentViewModel` with startup recovery & duplicate-launch locks), Dashboard, QR Scanner, Demo & Real UPI Payment Flows, `RealPaymentGuidanceScreen`, History/Details, Insights, Notifications, Security Center, Profile, Settings, About, Theme
 
 ---
 
-## Real UPI Intent Initiation, Permissions & Testing Limitations
+## Real UPI Intent Initiation, Reliability, Permissions & Testing Limitations
 
 - **Zero Network Permission:** PaySathi declares no `INTERNET` permission, runs no backend server, and never connects to bank or NPCI APIs.
 - **Compatible UPI App Requirement:** Initiating a real payment requires at least one compatible UPI app (such as PhonePe, Google Pay, BHIM, or Paytm) installed on the user's Android device. PaySathi declares only a minimal `<queries>` entry for `upi://` `ACTION_VIEW` intents in `AndroidManifest.xml` (never `QUERY_ALL_PACKAGES` and never hardcoded package names). If no compatible app is installed, PaySathi shows a safe error message without crashing.
-- **External Authorization & Unverified Settlement:** Entering your UPI PIN and debiting your bank account happens strictly inside the external UPI app. Because individual student apps do not have merchant server/NPCI reconciliation access, PaySathi displays **"Payment status not independently verified"** on return and treats missing, cancelled, or ambiguous responses conservatively (never marking them successful).
-- **Testing Limitation:** Android emulators without a real UPI app installed cannot complete external real-money authorization; real UPI handoff behavior can only be exercised end-to-end on a physical device with an installed UPI app, while URI building, validation, high-risk gating, duplicate-launch guards, response parsing, and Room storage are tested deterministically via JVM and instrumentation tests.
+- **Response-Parsing & Verification Limitations:** Android UPI Intent `ActivityResult` extras vary across UPI apps—some return `Status`, `txnId`, or URL-encoded `response` strings, while others return `RESULT_CANCELED` or omit extras even when a transaction was submitted. Because PaySathi has no bank/NPCI/PSP verification API, all returned statuses remain **unverified**, conflicting/ambiguous payloads map to `PENDING_UNVERIFIED`, and interrupted handoffs recover to `UNKNOWN_AFTER_INTERRUPTION`.
+- **Duplicate Payment Precautions:** PaySathi disables **Continue to UPI App** once an active request is launched, deduplicates activity callbacks, and warns users to inspect their UPI app or bank passbook using `paySathiRef` before retrying any pending, returned, or interrupted attempt.
+- **Testing Limitation:** Android emulators without a real UPI app installed cannot complete external real-money authorization, and UPI app process-death/cancellation behavior differs by vendor. Real UPI handoff and interruption behavior should be tested manually on a physical device, while URI construction, defensive response parsing, interruption recovery, `MIGRATION_5_6`, duplicate guards, and UI states are covered via JVM unit tests and Android instrumentation tests.
 - **Minimal Permissions:**
   - `CAMERA` — Required only when opening the QR Scanner.
   - `POST_NOTIFICATIONS` — Optional on Android 13+ when enabling device notification-bar alerts in Settings.

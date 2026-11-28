@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.model.RealPaymentAttempt
 import com.paysaathi.app.domain.model.RealPaymentAttemptStatus
+import com.paysaathi.app.domain.model.UserReportedPaymentStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.payment.RealUpiReturnOutcome
 import com.paysaathi.app.ui.theme.AlertRed
@@ -62,6 +64,11 @@ fun RealUpiResultScreen(
     onViewHistory: () -> Unit,
     onScanAnotherQr: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenVerificationGuide: (() -> Unit)? = null,
+    onOpenAttemptDetails: (() -> Unit)? = null,
+    onOpenExternalUpiApp: (() -> Unit)? = null,
+    externalAppStatusMessage: String? = null,
+    onSaveUserObservation: ((Boolean, Boolean, UserReportedPaymentStatus?) -> Unit)? = null,
 ) {
     BackHandler {
         onGoToHome()
@@ -88,7 +95,8 @@ fun RealUpiResultScreen(
         )
         RealPaymentAttemptStatus.INITIATED,
         RealPaymentAttemptStatus.USER_RETURNED_UNVERIFIED,
-        RealPaymentAttemptStatus.PENDING_UNVERIFIED -> QuintupleStatusStyle(
+        RealPaymentAttemptStatus.PENDING_UNVERIFIED,
+        RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION -> QuintupleStatusStyle(
             bg = semantic.cautionContainer,
             border = semantic.cautionBorder,
             text = semantic.cautionContent,
@@ -146,7 +154,7 @@ fun RealUpiResultScreen(
                             color = NavyPrimary,
                         ) {
                             Text(
-                                text = "REAL PAYMENT",
+                                text = "Real Payment Attempt",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
@@ -169,7 +177,7 @@ fun RealUpiResultScreen(
                     }
 
                     Text(
-                        text = outcome?.headline ?: effectiveStatus.displayLabel,
+                        text = effectiveStatus.displayLabel,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = textColor,
@@ -229,6 +237,25 @@ fun RealUpiResultScreen(
                 }
             }
 
+            // Safe Verification Guidance Section (for UNKNOWN, PENDING, USER_RETURNED, SUCCESS_UNVERIFIED)
+            if (attempt.needsVerificationGuidance && onOpenExternalUpiApp != null) {
+                RealPaymentVerificationGuidanceCard(
+                    attempt = attempt,
+                    onOpenExternalUpiApp = onOpenExternalUpiApp,
+                    externalAppStatusMessage = externalAppStatusMessage,
+                    onViewDetails = onOpenAttemptDetails,
+                    onGoToDashboard = onGoToHome,
+                )
+            }
+
+            // Optional User-Reported Observation Section (never marks payment PaySathi-verified)
+            if (onSaveUserObservation != null) {
+                UserReportedStatusCard(
+                    attempt = attempt,
+                    onSaveObservation = onSaveUserObservation,
+                )
+            }
+
             // Initiation Record Summary Card
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -277,6 +304,29 @@ fun RealUpiResultScreen(
                     if (!attempt.transactionNote.isNullOrBlank()) {
                         RealResultDetailRow(label = "Note", value = attempt.transactionNote)
                     }
+                }
+            }
+
+            if (onOpenVerificationGuide != null && attempt.needsVerificationGuidance) {
+                OutlinedButton(
+                    onClick = onOpenVerificationGuide,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.5.dp, semantic.navyText),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ReceiptLong,
+                        contentDescription = null,
+                        tint = semantic.navyText,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Open Full Verification Guide",
+                        fontWeight = FontWeight.Bold,
+                        color = semantic.navyText,
+                    )
                 }
             }
 

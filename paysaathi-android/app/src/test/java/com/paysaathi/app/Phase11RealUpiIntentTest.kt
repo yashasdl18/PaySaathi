@@ -201,7 +201,7 @@ class Phase11RealUpiIntentTest {
             responsePayload = "txnId=UPI12345&responseCode=00&Status=SUCCESS&txnRef=PSUPI1",
         )
         assertEquals(RealPaymentAttemptStatus.SUCCESS_UNVERIFIED, successOutcome.status)
-        assertEquals("Success response received (unverified)", successOutcome.headline)
+        assertEquals("Success Response (Unverified)", successOutcome.headline)
         assertEquals("UPI12345", successOutcome.externalTxnRef)
         assertTrue(successOutcome.explanation.contains("cannot independently verify bank settlement"))
 
@@ -223,14 +223,14 @@ class Phase11RealUpiIntentTest {
             responsePayload = null,
         )
         assertEquals(RealPaymentAttemptStatus.USER_RETURNED_UNVERIFIED, canceledEmpty.status)
-        assertEquals("User returned from UPI app", canceledEmpty.headline)
+        assertEquals("Returned Without Confirmation", canceledEmpty.headline)
 
         val malformedPayload = RealUpiResponseParser.parse(
             resultCode = RealUpiResponseParser.ANDROID_RESULT_OK,
             responsePayload = "garbage_without_status_key&&==",
         )
         assertEquals(RealPaymentAttemptStatus.PENDING_UNVERIFIED, malformedPayload.status)
-        assertEquals("Pending / unknown status (not verified)", malformedPayload.headline)
+        assertEquals("Pending / Unknown", malformedPayload.headline)
     }
 
     @Test
@@ -405,10 +405,11 @@ private class Phase11FakeRealAttemptDao : RealPaymentAttemptDao {
         updatedAtMillis: Long,
         rawResponseSummary: String?,
         externalTxnRef: String?,
+        allowedCurrentStatuses: List<String>,
     ): Int {
         var count = 0
         items.value = items.value.map { existing ->
-            if (existing.id == attemptId) {
+            if (existing.id == attemptId && existing.status in allowedCurrentStatuses) {
                 count++
                 existing.copy(
                     status = status,
@@ -423,8 +424,67 @@ private class Phase11FakeRealAttemptDao : RealPaymentAttemptDao {
         return count
     }
 
+    override suspend fun recoverInterruptedAttempts(
+        interruptedStatus: String,
+        updatedAtMillis: Long,
+        initialHandoffSummary: String,
+        recoverySummary: String,
+        expectedStatus: String,
+        excludeAttemptId: String?,
+    ): Int {
+        var count = 0
+        items.value = items.value.map { existing ->
+            if (existing.status == expectedStatus && (excludeAttemptId == null || existing.id != excludeAttemptId)) {
+                count++
+                val nextSummary = if (
+                    existing.rawResponseSummary.isNullOrBlank() ||
+                    existing.rawResponseSummary == initialHandoffSummary
+                ) {
+                    recoverySummary
+                } else {
+                    existing.rawResponseSummary
+                }
+                existing.copy(
+                    status = interruptedStatus,
+                    updatedAtMillis = updatedAtMillis,
+                    rawResponseSummary = nextSummary,
+                )
+            } else {
+                existing
+            }
+        }
+        return count
+    }
+
+    override suspend fun updateUserReportedObservation(
+        attemptId: String,
+        checkedUpiApp: Boolean,
+        checkedBankStatement: Boolean,
+        userReportedStatus: String?,
+        userReportedAtMillis: Long?,
+    ): Int {
+        var count = 0
+        items.value = items.value.map { existing ->
+            if (existing.id == attemptId) {
+                count++
+                existing.copy(
+                    userCheckedUpiApp = checkedUpiApp,
+                    userCheckedBankStatement = checkedBankStatement,
+                    userReportedStatus = userReportedStatus,
+                    userReportedAtMillis = userReportedAtMillis,
+                )
+            } else {
+                existing
+            }
+        }
+        return count
+    }
+
     override fun observeAllAttempts(): Flow<List<RealPaymentAttemptEntity>> =
         items.map { it.sortedByDescending { row -> row.timestampMillis } }
+
+    override fun observeAttemptsByStatus(status: String): Flow<List<RealPaymentAttemptEntity>> =
+        items.map { list -> list.filter { it.status == status }.sortedByDescending { it.timestampMillis } }
 
     override suspend fun getAllAttemptsOnce(): List<RealPaymentAttemptEntity> =
         items.value.sortedByDescending { it.timestampMillis }

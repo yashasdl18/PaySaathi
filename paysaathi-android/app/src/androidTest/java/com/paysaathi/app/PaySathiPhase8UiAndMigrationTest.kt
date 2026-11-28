@@ -204,6 +204,7 @@ class PaySathiPhase8UiAndMigrationTest {
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
                 PaySathiDatabase.MIGRATION_4_5,
+                PaySathiDatabase.MIGRATION_5_6,
             )
             .allowMainThreadQueries()
             .build()
@@ -227,6 +228,7 @@ class PaySathiPhase8UiAndMigrationTest {
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
                 PaySathiDatabase.MIGRATION_4_5,
+                PaySathiDatabase.MIGRATION_5_6,
             )
             .allowMainThreadQueries()
             .build()

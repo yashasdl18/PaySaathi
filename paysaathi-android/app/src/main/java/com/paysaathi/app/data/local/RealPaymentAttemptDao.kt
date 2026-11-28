@@ -18,7 +18,8 @@ interface RealPaymentAttemptDao {
             "updatedAtMillis = :updatedAtMillis, " +
             "rawResponseSummary = :rawResponseSummary, " +
             "externalTxnRef = :externalTxnRef " +
-            "WHERE id = :attemptId"
+            "WHERE id = :attemptId " +
+            "AND status IN (:allowedCurrentStatuses)"
     )
     suspend fun updateAttemptOutcome(
         attemptId: String,
@@ -26,10 +27,50 @@ interface RealPaymentAttemptDao {
         updatedAtMillis: Long,
         rawResponseSummary: String?,
         externalTxnRef: String?,
+        allowedCurrentStatuses: List<String> = listOf("INITIATED", "UNKNOWN_AFTER_INTERRUPTION"),
+    ): Int
+
+    @Query(
+        "UPDATE real_upi_attempts " +
+            "SET status = :interruptedStatus, " +
+            "updatedAtMillis = :updatedAtMillis, " +
+            "rawResponseSummary = CASE " +
+            "WHEN rawResponseSummary IS NULL OR rawResponseSummary = '' OR rawResponseSummary = :initialHandoffSummary " +
+            "THEN :recoverySummary " +
+            "ELSE rawResponseSummary END " +
+            "WHERE status = :expectedStatus " +
+            "AND (:excludeAttemptId IS NULL OR id != :excludeAttemptId)"
+    )
+    suspend fun recoverInterruptedAttempts(
+        interruptedStatus: String,
+        updatedAtMillis: Long,
+        initialHandoffSummary: String,
+        recoverySummary: String,
+        expectedStatus: String = "INITIATED",
+        excludeAttemptId: String? = null,
+    ): Int
+
+    @Query(
+        "UPDATE real_upi_attempts " +
+            "SET userCheckedUpiApp = :checkedUpiApp, " +
+            "userCheckedBankStatement = :checkedBankStatement, " +
+            "userReportedStatus = :userReportedStatus, " +
+            "userReportedAtMillis = :userReportedAtMillis " +
+            "WHERE id = :attemptId"
+    )
+    suspend fun updateUserReportedObservation(
+        attemptId: String,
+        checkedUpiApp: Boolean,
+        checkedBankStatement: Boolean,
+        userReportedStatus: String?,
+        userReportedAtMillis: Long?,
     ): Int
 
     @Query("SELECT * FROM real_upi_attempts ORDER BY timestampMillis DESC")
     fun observeAllAttempts(): Flow<List<RealPaymentAttemptEntity>>
+
+    @Query("SELECT * FROM real_upi_attempts WHERE status = :status ORDER BY timestampMillis DESC")
+    fun observeAttemptsByStatus(status: String): Flow<List<RealPaymentAttemptEntity>>
 
     @Query("SELECT * FROM real_upi_attempts ORDER BY timestampMillis DESC")
     suspend fun getAllAttemptsOnce(): List<RealPaymentAttemptEntity>

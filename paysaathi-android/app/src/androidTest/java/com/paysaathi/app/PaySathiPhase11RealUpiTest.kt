@@ -190,6 +190,7 @@ class PaySathiPhase11RealUpiTest {
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
                 PaySathiDatabase.MIGRATION_4_5,
+                PaySathiDatabase.MIGRATION_5_6,
             )
             .allowMainThreadQueries()
             .build()
@@ -235,6 +236,7 @@ class PaySathiPhase11RealUpiTest {
                 PaySathiDatabase.MIGRATION_2_3,
                 PaySathiDatabase.MIGRATION_3_4,
                 PaySathiDatabase.MIGRATION_4_5,
+                PaySathiDatabase.MIGRATION_5_6,
             )
             .allowMainThreadQueries()
             .build()
@@ -456,8 +458,8 @@ class PaySathiPhase11RealUpiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("REAL PAYMENT").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Success response received (unverified)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Real Payment Attempt").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Success Response (Unverified)").assertIsDisplayed()
         composeTestRule.onNodeWithText("Payment status not independently verified").performScrollTo().assertIsDisplayed()
     }
 

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,8 +44,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.domain.model.RealPaymentAttempt
 import com.paysaathi.app.domain.model.RealPaymentAttemptStatus
+import com.paysaathi.app.domain.model.UserReportedPaymentStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.safety.QrSafetyAnalyzer
+import com.paysaathi.app.ui.payment.RealPaymentVerificationGuidanceCard
+import com.paysaathi.app.ui.payment.UserReportedStatusCard
+import com.paysaathi.app.ui.theme.CautionAmber
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.paySathiColors
 
@@ -54,6 +59,10 @@ fun RealAttemptDetailsScreen(
     attempt: RealPaymentAttempt?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenVerificationGuide: ((String) -> Unit)? = null,
+    onOpenExternalUpiApp: (() -> Unit)? = null,
+    externalAppStatusMessage: String? = null,
+    onSaveUserObservation: ((String, Boolean, Boolean, UserReportedPaymentStatus?) -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
@@ -117,7 +126,8 @@ fun RealAttemptDetailsScreen(
             )
             RealPaymentAttemptStatus.INITIATED,
             RealPaymentAttemptStatus.USER_RETURNED_UNVERIFIED,
-            RealPaymentAttemptStatus.PENDING_UNVERIFIED -> QuadAttemptStyle(
+            RealPaymentAttemptStatus.PENDING_UNVERIFIED,
+            RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION -> QuadAttemptStyle(
                 semantic.cautionContainer,
                 semantic.cautionBorder,
                 semantic.cautionContent,
@@ -160,17 +170,35 @@ fun RealAttemptDetailsScreen(
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = NavyPrimary,
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "REAL PAYMENT · UNVERIFIED",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = NavyPrimary,
+                        ) {
+                            Text(
+                                text = "Real Payment Attempt",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, statusBorder),
+                        ) {
+                            Text(
+                                text = "UNVERIFIED",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = statusColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
                     }
 
                     Text(
@@ -181,12 +209,48 @@ fun RealAttemptDetailsScreen(
                     )
 
                     Text(
-                        text = attempt.status.historyBadgeLabel,
+                        text = attempt.status.displayLabel,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = statusColor,
                         textAlign = TextAlign.Center,
                     )
+                }
+            }
+
+            if (attempt.status == RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION) {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = semantic.cautionContainer),
+                    border = BorderStroke(1.5.dp, semantic.cautionBorder),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WarningAmber,
+                            contentDescription = null,
+                            tint = CautionAmber,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "App Interrupted Before Return",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = semantic.cautionContent,
+                            )
+                            Text(
+                                text = "PaySathi was closed or restarted before the external UPI app returned a result. Do not assume the payment succeeded or failed—verify directly in your UPI app or bank statement.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = semantic.cautionContent,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -231,8 +295,12 @@ fun RealAttemptDetailsScreen(
                         label = "Initiated At",
                         value = PaymentAmountValidator.formatTimestamp(attempt.timestampMillis),
                     )
+                    AttemptDetailRow(
+                        label = "Last Updated",
+                        value = PaymentAmountValidator.formatTimestamp(attempt.updatedAtMillis),
+                    )
                     AttemptDetailRow(label = "Status", value = attempt.status.displayLabel)
-                    AttemptDetailRow(label = "Payment Method", value = "External UPI App (Intent)")
+                    AttemptDetailRow(label = "Payment Channel", value = "External UPI App (Intent)")
                     if (!attempt.externalTxnRef.isNullOrBlank()) {
                         AttemptDetailRow(
                             label = "UPI App Ref (Unverified)",
@@ -246,6 +314,23 @@ fun RealAttemptDetailsScreen(
                         )
                     }
                 }
+            }
+
+            if (attempt.needsVerificationGuidance && onOpenExternalUpiApp != null) {
+                RealPaymentVerificationGuidanceCard(
+                    attempt = attempt,
+                    onOpenExternalUpiApp = onOpenExternalUpiApp,
+                    externalAppStatusMessage = externalAppStatusMessage,
+                )
+            }
+
+            if (onSaveUserObservation != null) {
+                UserReportedStatusCard(
+                    attempt = attempt,
+                    onSaveObservation = { checkedUpi, checkedBank, status ->
+                        onSaveUserObservation(attempt.id, checkedUpi, checkedBank, status)
+                    },
+                )
             }
 
             if (attempt.safetyRiskLevel != null) {
@@ -296,6 +381,22 @@ fun RealAttemptDetailsScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            if (onOpenVerificationGuide != null && attempt.needsVerificationGuidance) {
+                OutlinedButton(
+                    onClick = { onOpenVerificationGuide(attempt.id) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Text(
+                        text = "Open Verification Guide",
+                        fontWeight = FontWeight.Bold,
+                        color = semantic.navyText,
+                    )
+                }
+            }
 
             OutlinedButton(
                 onClick = onBack,

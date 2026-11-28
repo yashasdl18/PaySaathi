@@ -54,6 +54,7 @@ import com.paysaathi.app.data.repository.NotificationRepository
 import com.paysaathi.app.data.repository.RealPaymentRepository
 import com.paysaathi.app.data.repository.TransactionRepository
 import com.paysaathi.app.data.upi.AndroidUpiIntentLauncher
+import com.paysaathi.app.data.upi.InstalledUpiAppShortcut
 import com.paysaathi.app.data.upi.UpiIntentLauncher
 import com.paysaathi.app.domain.model.DashboardTransactionStats
 import com.paysaathi.app.domain.model.SimulatedTransaction
@@ -68,10 +69,12 @@ import com.paysaathi.app.ui.payment.PaymentConfirmationScreen
 import com.paysaathi.app.ui.payment.PaymentProcessingScreen
 import com.paysaathi.app.ui.payment.PaymentResultScreen
 import com.paysaathi.app.ui.payment.PaymentViewModel
+import com.paysaathi.app.ui.payment.RealPaymentGuidanceScreen
 import com.paysaathi.app.ui.payment.RealPaymentStep
 import com.paysaathi.app.ui.payment.RealPaymentViewModel
 import com.paysaathi.app.ui.payment.RealUpiPreviewScreen
 import com.paysaathi.app.ui.payment.RealUpiResultScreen
+import com.paysaathi.app.ui.payment.UpiAppPickerDialog
 import com.paysaathi.app.ui.scanner.QrScannerScreen
 import com.paysaathi.app.ui.scanner.UpiPaymentPreviewScreen
 import com.paysaathi.app.ui.settings.SettingsViewModel
@@ -101,12 +104,16 @@ private const val ROUTE_ABOUT = "about_paysathi"
 private const val ROUTE_INSIGHTS = "transaction_insights"
 private const val ROUTE_TRANSACTION_DETAILS_PATTERN = "transaction_details/{transactionId}"
 private const val ROUTE_REAL_ATTEMPT_DETAILS_PATTERN = "real_attempt_details/{attemptId}"
+private const val ROUTE_REAL_VERIFICATION_GUIDANCE_PATTERN = "real_verification_guidance/{attemptId}"
 
 private fun transactionDetailsRoute(transactionId: String): String =
     "transaction_details/$transactionId"
 
 private fun realAttemptDetailsRoute(attemptId: String): String =
     "real_attempt_details/$attemptId"
+
+private fun realVerificationGuidanceRoute(attemptId: String): String =
+    "real_verification_guidance/$attemptId"
 
 /**
  * Hosts the 4-tab Material 3 Bottom Navigation (Home, Security, History, Profile),
@@ -240,6 +247,12 @@ fun MainHomeShell(
     var isDemoActionInProgress by remember { mutableStateOf(false) }
     var demoActionMessage by remember { mutableStateOf<String?>(null) }
     var historyInitialTab by remember { mutableStateOf(HistoryLedgerTab.DEMO_LEDGER) }
+    var upiAppPickerOptions by remember { mutableStateOf<List<InstalledUpiAppShortcut>>(emptyList()) }
+    var externalUpiOpenMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        realPaymentViewModel.recoverInterruptedAttemptsOnStartup()
+    }
 
     val realUpiActivityLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -267,6 +280,39 @@ fun MainHomeShell(
             scannerResetTrigger += 1
         }
         previousRoute = currentRoute
+    }
+
+    fun launchInstalledUpiHome(shortcut: InstalledUpiAppShortcut) {
+        val homeIntent = realPaymentViewModel.buildOpenAppHomeIntent(shortcut.packageName)
+        if (homeIntent == null) {
+            externalUpiOpenMessage =
+                "Unable to open ${shortcut.appLabel} directly. Please open it from your home screen or app drawer to check your history."
+            return
+        }
+        try {
+            appContext.startActivity(homeIntent)
+            externalUpiOpenMessage = null
+        } catch (_: Exception) {
+            externalUpiOpenMessage =
+                "Unable to open ${shortcut.appLabel} directly. Please open your UPI app manually from your device app drawer."
+        }
+    }
+
+    fun openExternalUpiAppSafely() {
+        val shortcuts = realPaymentViewModel.findInstalledUpiAppShortcuts()
+        when {
+            shortcuts.isEmpty() -> {
+                externalUpiOpenMessage =
+                    "Please open your UPI app from your device home screen or app drawer to check its transaction history."
+            }
+            shortcuts.size == 1 -> {
+                launchInstalledUpiHome(shortcuts.first())
+            }
+            else -> {
+                externalUpiOpenMessage = null
+                upiAppPickerOptions = shortcuts
+            }
+        }
     }
 
     fun triggerHapticIfEnabled() {
@@ -449,6 +495,17 @@ fun MainHomeShell(
                         }
                     },
                     onOpenInsights = ::openInsights,
+                    interruptedRealAttempts = realPaymentUiState.interruptedAttempts,
+                    onOpenInterruptedAttempt = { attemptId ->
+                        externalUpiOpenMessage = null
+                        tabNavController.navigate(realVerificationGuidanceRoute(attemptId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenRealHistory = {
+                        historyInitialTab = HistoryLedgerTab.REAL_UPI_ATTEMPTS
+                        navigateToTab(BottomTab.HISTORY)
+                    },
                 )
             }
             composable(BottomTab.SECURITY.route) {
@@ -467,6 +524,9 @@ fun MainHomeShell(
                     onAmountFilterChange = historyViewModel::onAmountFilterChange,
                     onSortOrderChange = historyViewModel::onSortOrderChange,
                     onClearFilters = historyViewModel::clearFilters,
+                    onRealStatusFilterChange = historyViewModel::onRealStatusFilterChange,
+                    onRealSortOrderChange = historyViewModel::onRealSortOrderChange,
+                    onClearRealFilters = historyViewModel::clearRealFilters,
                     onRefresh = historyViewModel::refresh,
                     onTransactionClick = { txnId ->
                         tabNavController.navigate(transactionDetailsRoute(txnId)) {
@@ -474,6 +534,7 @@ fun MainHomeShell(
                         }
                     },
                     onRealAttemptClick = { attemptId ->
+                        externalUpiOpenMessage = null
                         tabNavController.navigate(realAttemptDetailsRoute(attemptId)) {
                             launchSingleTop = true
                         }
@@ -696,6 +757,7 @@ fun MainHomeShell(
                         safetyResult = realPaymentUiState.safetyResult,
                         compatibleAppCount = realPaymentUiState.compatibleAppCount,
                         isLaunching = realPaymentUiState.isLaunching,
+                        hasLaunchedActiveRequest = realPaymentUiState.hasLaunchedActiveRequest,
                         launchError = realPaymentUiState.launchError,
                         onContinueToUpiApp = {
                             realPaymentViewModel.initiateRealPayment { chooserIntent ->
@@ -733,6 +795,28 @@ fun MainHomeShell(
                         onGoToHome = ::returnHomeAndClearPayment,
                         onViewHistory = ::openRealHistoryFromResult,
                         onScanAnotherQr = ::makeAnotherPaymentFromResult,
+                        onOpenVerificationGuide = {
+                            externalUpiOpenMessage = null
+                            tabNavController.navigate(realVerificationGuidanceRoute(attempt.id)) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenAttemptDetails = {
+                            externalUpiOpenMessage = null
+                            tabNavController.navigate(realAttemptDetailsRoute(attempt.id)) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenExternalUpiApp = ::openExternalUpiAppSafely,
+                        externalAppStatusMessage = externalUpiOpenMessage,
+                        onSaveUserObservation = { checkedUpi, checkedBank, userStatus ->
+                            realPaymentViewModel.recordUserObservation(
+                                attemptId = attempt.id,
+                                checkedUpiApp = checkedUpi,
+                                checkedBankStatement = checkedBank,
+                                userReportedStatus = userStatus,
+                            )
+                        },
                     )
                 }
             }
@@ -857,6 +941,55 @@ fun MainHomeShell(
                 RealAttemptDetailsScreen(
                     attempt = attempt,
                     onBack = { tabNavController.popBackStack() },
+                    onOpenVerificationGuide = { id ->
+                        externalUpiOpenMessage = null
+                        tabNavController.navigate(realVerificationGuidanceRoute(id)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenExternalUpiApp = ::openExternalUpiAppSafely,
+                    externalAppStatusMessage = externalUpiOpenMessage,
+                    onSaveUserObservation = { id, checkedUpi, checkedBank, userStatus ->
+                        historyViewModel.recordUserObservation(
+                            attemptId = id,
+                            checkedUpiApp = checkedUpi,
+                            checkedBankStatement = checkedBank,
+                            userReportedStatus = userStatus,
+                        )
+                    },
+                )
+            }
+
+            composable(
+                route = ROUTE_REAL_VERIFICATION_GUIDANCE_PATTERN,
+                arguments = listOf(navArgument("attemptId") { type = NavType.StringType }),
+            ) { entry ->
+                val attemptId = entry.arguments?.getString("attemptId").orEmpty()
+                val attempt by historyViewModel
+                    .observeRealAttemptById(attemptId)
+                    .collectAsStateWithLifecycle(initialValue = null)
+
+                RealPaymentGuidanceScreen(
+                    attempt = attempt,
+                    onOpenExternalUpiApp = ::openExternalUpiAppSafely,
+                    externalAppStatusMessage = externalUpiOpenMessage,
+                    onSaveObservation = { checkedUpi, checkedBank, userStatus ->
+                        if (attempt != null) {
+                            historyViewModel.recordUserObservation(
+                                attemptId = attempt!!.id,
+                                checkedUpiApp = checkedUpi,
+                                checkedBankStatement = checkedBank,
+                                userReportedStatus = userStatus,
+                            )
+                        }
+                    },
+                    onViewAttemptDetails = { id ->
+                        tabNavController.navigate(realAttemptDetailsRoute(id)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onBackToDashboard = ::returnHomeAndClearPayment,
+                    onBack = { tabNavController.popBackStack() },
                 )
             }
 
@@ -874,5 +1007,16 @@ fun MainHomeShell(
                     }
                 }
         }
+    }
+
+    if (upiAppPickerOptions.isNotEmpty()) {
+        UpiAppPickerDialog(
+            shortcuts = upiAppPickerOptions,
+            onSelectApp = { shortcut ->
+                upiAppPickerOptions = emptyList()
+                launchInstalledUpiHome(shortcut)
+            },
+            onDismiss = { upiAppPickerOptions = emptyList() },
+        )
     }
 }

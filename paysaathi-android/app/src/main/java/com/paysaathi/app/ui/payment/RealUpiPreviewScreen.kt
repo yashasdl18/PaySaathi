@@ -64,6 +64,7 @@ fun RealUpiPreviewScreen(
     onContinueToUpiApp: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    hasLaunchedActiveRequest: Boolean = false,
 ) {
     val semantic = MaterialTheme.paySathiColors
     val recipientDisplay = request.payeeName?.takeIf { it.isNotBlank() } ?: "Not provided in QR"
@@ -400,7 +401,7 @@ fun RealUpiPreviewScreen(
             // Required exact final confirmation button label: "Continue to UPI App"
             Button(
                 onClick = onContinueToUpiApp,
-                enabled = !isLaunching,
+                enabled = !isLaunching && !hasLaunchedActiveRequest,
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 56.dp),

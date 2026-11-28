@@ -5,6 +5,7 @@ import com.paysaathi.app.data.local.toDomainModel
 import com.paysaathi.app.data.local.toEntity
 import com.paysaathi.app.domain.model.RealPaymentAttempt
 import com.paysaathi.app.domain.model.RealPaymentAttemptStatus
+import com.paysaathi.app.domain.model.UserReportedPaymentStatus
 import com.paysaathi.app.domain.payment.RealPaymentRequest
 import com.paysaathi.app.domain.payment.RealUpiReturnOutcome
 import java.util.UUID
@@ -31,6 +32,10 @@ class RealPaymentRepository(
             entities.map { it.toDomainModel() }
         }
 
+    fun observeInterruptedAttempts(): Flow<List<RealPaymentAttempt>> =
+        realAttemptDao.observeAttemptsByStatus(RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION.name)
+            .map { entities -> entities.map { it.toDomainModel() } }
+
     fun observeAttemptById(attemptId: String): Flow<RealPaymentAttempt?> =
         realAttemptDao.observeAttemptById(attemptId).map { it?.toDomainModel() }
 
@@ -47,7 +52,7 @@ class RealPaymentRepository(
     suspend fun recordInitiatedAttempt(
         request: RealPaymentRequest,
         initialStatus: RealPaymentAttemptStatus = RealPaymentAttemptStatus.INITIATED,
-        initialSummary: String? = null,
+        initialSummary: String? = INITIAL_HANDOFF_SUMMARY,
     ): RealPaymentAttempt = withContext(ioDispatcher) {
         val now = timeProvider()
         val suffix = idGenerator()
@@ -78,6 +83,11 @@ class RealPaymentRepository(
         attempt
     }
 
+    /**
+     * Updates an active initiation record with the conservative external UPI response outcome.
+     * Guarded to only transition `INITIATED` or `UNKNOWN_AFTER_INTERRUPTION` attempts, ensuring
+     * duplicate activity callbacks never overwrite a completed/recorded outcome.
+     */
     suspend fun updateAttemptOutcome(
         attemptId: String,
         outcome: RealUpiReturnOutcome,
@@ -89,6 +99,10 @@ class RealPaymentRepository(
             updatedAtMillis = now,
             rawResponseSummary = outcome.rawResponseSummary,
             externalTxnRef = outcome.externalTxnRef,
+            allowedCurrentStatuses = listOf(
+                RealPaymentAttemptStatus.INITIATED.name,
+                RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION.name,
+            ),
         )
         realAttemptDao.getAttemptById(attemptId)?.toDomainModel()
     }
@@ -104,11 +118,57 @@ class RealPaymentRepository(
             updatedAtMillis = now,
             rawResponseSummary = reason,
             externalTxnRef = null,
+            allowedCurrentStatuses = listOf(RealPaymentAttemptStatus.INITIATED.name),
+        )
+        realAttemptDao.getAttemptById(attemptId)?.toDomainModel()
+    }
+
+    /**
+     * Idempotently transitions unfinished `INITIATED` records left over after PaySathi was closed,
+     * killed, or restarted into `UNKNOWN_AFTER_INTERRUPTION`.
+     * Never marks interrupted attempts successful and never modifies already-finalized records.
+     */
+    suspend fun recoverInterruptedAttempts(excludeAttemptId: String? = null): Int =
+        withContext(ioDispatcher) {
+            realAttemptDao.recoverInterruptedAttempts(
+                interruptedStatus = RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION.name,
+                updatedAtMillis = timeProvider(),
+                initialHandoffSummary = INITIAL_HANDOFF_SUMMARY,
+                recoverySummary = INTERRUPTION_RECOVERY_SUMMARY,
+                expectedStatus = RealPaymentAttemptStatus.INITIATED.name,
+                excludeAttemptId = excludeAttemptId,
+            )
+        }
+
+    /**
+     * Persists a user-reported personal observation after checking an external UPI app or bank
+     * statement. Does NOT alter [RealPaymentAttempt.status] or treat the observation as verified.
+     */
+    suspend fun recordUserReportedObservation(
+        attemptId: String,
+        checkedUpiApp: Boolean,
+        checkedBankStatement: Boolean,
+        userReportedStatus: UserReportedPaymentStatus?,
+    ): RealPaymentAttempt? = withContext(ioDispatcher) {
+        val hasAnyObservation = checkedUpiApp || checkedBankStatement || userReportedStatus != null
+        val reportedAt = if (hasAnyObservation) timeProvider() else null
+        realAttemptDao.updateUserReportedObservation(
+            attemptId = attemptId,
+            checkedUpiApp = checkedUpiApp,
+            checkedBankStatement = checkedBankStatement,
+            userReportedStatus = userReportedStatus?.name,
+            userReportedAtMillis = reportedAt,
         )
         realAttemptDao.getAttemptById(attemptId)?.toDomainModel()
     }
 
     suspend fun clearAllAttempts(): Int = withContext(ioDispatcher) {
         realAttemptDao.deleteAllAttempts()
+    }
+
+    companion object {
+        const val INITIAL_HANDOFF_SUMMARY = "Handed off to external UPI app via Android Intent"
+        const val INTERRUPTION_RECOVERY_SUMMARY =
+            "PaySathi was closed or restarted while awaiting return from the UPI app. Check your UPI app or bank statement before retrying."
     }
 }

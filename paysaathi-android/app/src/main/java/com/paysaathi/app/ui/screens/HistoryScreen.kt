@@ -76,6 +76,8 @@ import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.safety.QrRiskLevel
 import com.paysaathi.app.ui.components.PaySathiEmptyStateCard
 import com.paysaathi.app.ui.history.HistoryUiState
+import com.paysaathi.app.ui.history.RealAttemptSortOrder
+import com.paysaathi.app.ui.history.RealAttemptStatusFilter
 import com.paysaathi.app.ui.history.TransactionAmountFilter
 import com.paysaathi.app.ui.history.TransactionDateFilter
 import com.paysaathi.app.ui.history.TransactionRiskFilter
@@ -105,6 +107,9 @@ fun HistoryScreen(
     onAmountFilterChange: (TransactionAmountFilter) -> Unit = {},
     onSortOrderChange: (TransactionSortOrder) -> Unit = {},
     onClearFilters: () -> Unit = {},
+    onRealStatusFilterChange: (RealAttemptStatusFilter) -> Unit = {},
+    onRealSortOrderChange: (RealAttemptSortOrder) -> Unit = {},
+    onClearRealFilters: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onTransactionClick: (String) -> Unit = {},
     onRealAttemptClick: (String) -> Unit = {},
@@ -568,6 +573,88 @@ fun HistoryScreen(
             }
         } else {
             item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        RealAttemptStatusFilter.entries.forEach { statusOption ->
+                            val selected = uiState.realStatusFilter == statusOption
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onRealStatusFilterChange(statusOption) },
+                                label = {
+                                    Text(
+                                        text = statusOption.label,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = NavyPrimary,
+                                    selectedLabelColor = Color.White,
+                                ),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        RealAttemptSortOrder.entries.forEach { sortOption ->
+                            val selected = uiState.realSortOrder == sortOption
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onRealSortOrderChange(sortOption) },
+                                label = {
+                                    Text(
+                                        text = sortOption.label,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = TealAccent,
+                                    selectedLabelColor = Color.White,
+                                ),
+                            )
+                        }
+                    }
+
+                    if (uiState.hasActiveRealFilters) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Showing ${uiState.realAttempts.size} of ${uiState.allRealAttempts.size} real attempts",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(
+                                onClick = onClearRealFilters,
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FilterListOff,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Reset Filters", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = semantic.cautionContainer,
@@ -587,21 +674,34 @@ fun HistoryScreen(
             if (uiState.realAttempts.isEmpty()) {
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
-                    PaySathiEmptyStateCard(
-                        icon = Icons.Rounded.AccountBalance,
-                        title = if (uiState.allRealAttempts.isEmpty()) {
-                            "No real UPI app initiations yet."
-                        } else {
-                            "No matching real UPI attempts"
-                        },
-                        description = if (uiState.allRealAttempts.isEmpty()) {
-                            "Scan a UPI QR code and choose 'Pay Using UPI App' when you want to initiate a real payment through an installed UPI app."
-                        } else {
-                            "Try clearing or updating your search query."
-                        },
-                        accentColor = semantic.tealText,
-                        iconBackground = semantic.tealContainer,
-                    )
+                    if (uiState.allRealAttempts.isEmpty()) {
+                        PaySathiEmptyStateCard(
+                            icon = Icons.Rounded.AccountBalance,
+                            title = "No real UPI app initiations yet.",
+                            description = "Scan a UPI QR code and choose 'Pay Using UPI App' when you want to initiate a real payment through an installed UPI app.",
+                            accentColor = semantic.tealText,
+                            iconBackground = semantic.tealContainer,
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PaySathiEmptyStateCard(
+                                icon = Icons.Rounded.Search,
+                                title = "No matching real UPI attempts",
+                                description = "Try adjusting your search query or real payment status filter.",
+                                accentColor = semantic.tealText,
+                                iconBackground = semantic.tealContainer,
+                            )
+                            OutlinedButton(
+                                onClick = onClearRealFilters,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Text("Clear Filters", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
             } else {
                 items(
@@ -912,7 +1012,8 @@ private fun RealPaymentAttemptCard(
         )
         RealPaymentAttemptStatus.INITIATED,
         RealPaymentAttemptStatus.USER_RETURNED_UNVERIFIED,
-        RealPaymentAttemptStatus.PENDING_UNVERIFIED -> Triple(
+        RealPaymentAttemptStatus.PENDING_UNVERIFIED,
+        RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION -> Triple(
             semantic.cautionContainer,
             semantic.cautionContent,
             Icons.Rounded.HelpOutline,
@@ -929,7 +1030,7 @@ private fun RealPaymentAttemptCard(
             .fillMaxWidth()
             .semantics {
                 contentDescription =
-                    "${attempt.displayRecipientName}, ${attempt.formattedAmount}, ${attempt.status.historyBadgeLabel}, REAL PAYMENT"
+                    "${attempt.displayRecipientName}, ${attempt.formattedAmount}, ${attempt.status.displayLabel}, Real Payment Attempt"
             },
     ) {
         Column(
@@ -979,7 +1080,7 @@ private fun RealPaymentAttemptCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = attempt.id,
+                            text = "${attempt.paySathiRef} · ${attempt.id}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1030,11 +1131,27 @@ private fun RealPaymentAttemptCard(
                     color = statusBg,
                 ) {
                     Text(
-                        text = attempt.status.historyBadgeLabel,
+                        text = attempt.status.displayLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = statusColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            if (attempt.hasUserObservation) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = semantic.tealContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "User-Reported Status: ${attempt.userObservationSummary.orEmpty()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = semantic.tealText,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                     )
                 }
             }

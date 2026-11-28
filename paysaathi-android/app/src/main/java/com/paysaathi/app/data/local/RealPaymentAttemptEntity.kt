@@ -1,10 +1,12 @@
 package com.paysaathi.app.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.paysaathi.app.domain.model.RealPaymentAttempt
 import com.paysaathi.app.domain.model.RealPaymentAttemptStatus
+import com.paysaathi.app.domain.model.UserReportedPaymentStatus
 import com.paysaathi.app.domain.safety.QrRiskLevel
 
 @Entity(
@@ -35,6 +37,12 @@ data class RealPaymentAttemptEntity(
     val safetyRiskLevel: String?,
     val safetyRiskScore: Int?,
     val safetyWarningSummary: String?,
+    @ColumnInfo(defaultValue = "0")
+    val userCheckedUpiApp: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val userCheckedBankStatement: Boolean = false,
+    val userReportedStatus: String? = null,
+    val userReportedAtMillis: Long? = null,
 )
 
 fun RealPaymentAttemptEntity.toDomainModel(): RealPaymentAttempt = RealPaymentAttempt(
@@ -59,6 +67,10 @@ fun RealPaymentAttemptEntity.toDomainModel(): RealPaymentAttempt = RealPaymentAt
     },
     safetyRiskScore = safetyRiskScore,
     safetyWarningSummary = safetyWarningSummary,
+    userCheckedUpiApp = userCheckedUpiApp,
+    userCheckedBankStatement = userCheckedBankStatement,
+    userReportedStatus = UserReportedPaymentStatus.fromStorage(userReportedStatus),
+    userReportedAtMillis = userReportedAtMillis,
 )
 
 fun RealPaymentAttempt.toEntity(): RealPaymentAttemptEntity = RealPaymentAttemptEntity(
@@ -81,4 +93,8 @@ fun RealPaymentAttempt.toEntity(): RealPaymentAttemptEntity = RealPaymentAttempt
     safetyRiskLevel = safetyRiskLevel?.name,
     safetyRiskScore = safetyRiskScore,
     safetyWarningSummary = safetyWarningSummary,
+    userCheckedUpiApp = userCheckedUpiApp,
+    userCheckedBankStatement = userCheckedBankStatement,
+    userReportedStatus = userReportedStatus?.name,
+    userReportedAtMillis = userReportedAtMillis,
 )

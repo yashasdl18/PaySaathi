@@ -28,6 +28,11 @@ object AndroidUpiUriHelper {
     }
 }
 
+data class InstalledUpiAppShortcut(
+    val packageName: String,
+    val appLabel: String,
+)
+
 sealed interface UpiAppLaunchPreparation {
     data class Ready(
         val chooserIntent: Intent,
@@ -41,6 +46,8 @@ sealed interface UpiAppLaunchPreparation {
 interface UpiIntentLauncher {
     fun resolveCompatibleAppCount(): Int
     fun prepareLaunch(request: RealPaymentRequest): UpiAppLaunchPreparation
+    fun findInstalledUpiAppShortcuts(): List<InstalledUpiAppShortcut> = emptyList()
+    fun buildOpenAppHomeIntent(packageName: String): Intent? = null
 }
 
 /**
@@ -57,13 +64,13 @@ class AndroidUpiIntentLauncher(
             .authority("pay")
             .build()
         val probeIntent = Intent(Intent.ACTION_VIEW, probeUri)
-        return queryMatchingActivityCount(probeIntent)
+        return queryMatchingActivities(probeIntent).size
     }
 
     override fun prepareLaunch(request: RealPaymentRequest): UpiAppLaunchPreparation {
         val upiUri = AndroidUpiUriHelper.buildUri(request)
         val baseIntent = Intent(Intent.ACTION_VIEW, upiUri)
-        val appCount = queryMatchingActivityCount(baseIntent)
+        val appCount = queryMatchingActivities(baseIntent).size
 
         if (appCount <= 0) {
             return UpiAppLaunchPreparation.NoCompatibleApp(
@@ -79,27 +86,51 @@ class AndroidUpiIntentLauncher(
         )
     }
 
-    private fun queryMatchingActivityCount(intent: Intent): Int {
+    /**
+     * Discovers installed UPI apps via the declared `upi://pay` query filter so users can safely
+     * open their UPI app's main screen to inspect history without triggering a payment intent.
+     */
+    override fun findInstalledUpiAppShortcuts(): List<InstalledUpiAppShortcut> {
         val pm = context.packageManager
-        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentActivities(
+        val probeUri = Uri.Builder()
+            .scheme("upi")
+            .authority("pay")
+            .build()
+        val probeIntent = Intent(Intent.ACTION_VIEW, probeUri)
+        return queryMatchingActivities(probeIntent)
+            .mapNotNull { info ->
+                val pkg = info.activityInfo?.packageName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                if (pm.getLaunchIntentForPackage(pkg) == null) return@mapNotNull null
+                val label = info.loadLabel(pm).toString().trim().ifEmpty { pkg }
+                InstalledUpiAppShortcut(packageName = pkg, appLabel = label)
+            }
+            .distinctBy { it.packageName }
+    }
+
+    override fun buildOpenAppHomeIntent(packageName: String): Intent? {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return null
+        return launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    private fun queryMatchingActivities(intent: Intent) =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.queryIntentActivities(
                 intent,
                 PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
             )
         } else {
             @Suppress("DEPRECATION")
-            pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
         }
-        return resolved.size
-    }
 
     companion object {
         fun parseActivityResult(resultCode: Int, data: Intent?): RealUpiReturnOutcome {
             val responseString = data?.getStringExtra("response")
             val statusExtra = data?.getStringExtra("Status") ?: data?.getStringExtra("status")
-            val txnRefExtra = data?.getStringExtra("txnRef")
-            val txnIdExtra = data?.getStringExtra("txnId")
-            val approvalRefExtra = data?.getStringExtra("ApprovalRefNo")
+            val txnRefExtra = data?.getStringExtra("txnRef") ?: data?.getStringExtra("txnref")
+            val txnIdExtra = data?.getStringExtra("txnId") ?: data?.getStringExtra("txnid")
+            val approvalRefExtra = data?.getStringExtra("ApprovalRefNo") ?: data?.getStringExtra("approvalrefno")
+            val responseCodeExtra = data?.getStringExtra("responseCode") ?: data?.getStringExtra("responsecode")
             return RealUpiResponseParser.parse(
                 resultCode = resultCode,
                 responsePayload = responseString,
@@ -107,6 +138,7 @@ class AndroidUpiIntentLauncher(
                 txnRefExtra = txnRefExtra,
                 txnIdExtra = txnIdExtra,
                 approvalRefExtra = approvalRefExtra,
+                responseCodeExtra = responseCodeExtra,
             )
         }
     }

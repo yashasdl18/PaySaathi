@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.paysaathi.app.data.repository.RealPaymentRepository
 import com.paysaathi.app.data.repository.TransactionRepository
 import com.paysaathi.app.domain.model.RealPaymentAttempt
+import com.paysaathi.app.domain.model.RealPaymentAttemptStatus
 import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
+import com.paysaathi.app.domain.model.UserReportedPaymentStatus
 import com.paysaathi.app.domain.safety.QrRiskLevel
 import java.util.Calendar
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +56,27 @@ enum class TransactionSortOrder(val label: String) {
     AMOUNT_LOW("Amount: Low–High"),
 }
 
+enum class RealAttemptStatusFilter(
+    val label: String,
+    val targetStatus: RealPaymentAttemptStatus?,
+) {
+    ALL("All Statuses", null),
+    INTERRUPTED("Interrupted", RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION),
+    PENDING("Pending / Unknown", RealPaymentAttemptStatus.PENDING_UNVERIFIED),
+    RETURNED("Returned", RealPaymentAttemptStatus.USER_RETURNED_UNVERIFIED),
+    SUCCESS_UNVERIFIED("Success (Unverified)", RealPaymentAttemptStatus.SUCCESS_UNVERIFIED),
+    FAILED_UNVERIFIED("Failed (Unverified)", RealPaymentAttemptStatus.FAILED_UNVERIFIED),
+    INITIATED("Initiated", RealPaymentAttemptStatus.INITIATED),
+    LAUNCH_FAILED("Launch Failed", RealPaymentAttemptStatus.LAUNCH_FAILED),
+}
+
+enum class RealAttemptSortOrder(val label: String) {
+    NEWEST("Newest First"),
+    OLDEST("Oldest First"),
+    AMOUNT_HIGH("Amount: High–Low"),
+    AMOUNT_LOW("Amount: Low–High"),
+}
+
 private data class HistoryFilterParams(
     val query: String,
     val statusFilter: TransactionStatusFilter,
@@ -61,6 +84,8 @@ private data class HistoryFilterParams(
     val dateFilter: TransactionDateFilter,
     val amountFilter: TransactionAmountFilter,
     val sortOrder: TransactionSortOrder,
+    val realStatusFilter: RealAttemptStatusFilter,
+    val realSortOrder: RealAttemptSortOrder,
     val refreshing: Boolean,
 )
 
@@ -73,6 +98,8 @@ data class HistoryUiState(
     val dateFilter: TransactionDateFilter = TransactionDateFilter.ALL,
     val amountFilter: TransactionAmountFilter = TransactionAmountFilter.ALL,
     val sortOrder: TransactionSortOrder = TransactionSortOrder.NEWEST,
+    val realStatusFilter: RealAttemptStatusFilter = RealAttemptStatusFilter.ALL,
+    val realSortOrder: RealAttemptSortOrder = RealAttemptSortOrder.NEWEST,
     val totalTransactionCount: Int = 0,
     val successTransactionCount: Int = 0,
     val failedTransactionCount: Int = 0,
@@ -81,6 +108,7 @@ data class HistoryUiState(
     val transactions: List<SimulatedTransaction> = emptyList(),
     val allRealAttempts: List<RealPaymentAttempt> = emptyList(),
     val realAttempts: List<RealPaymentAttempt> = emptyList(),
+    val unreviewedInterruptedCount: Int = 0,
 ) {
     val hasActiveFilters: Boolean
         get() = searchQuery.isNotBlank() ||
@@ -89,6 +117,11 @@ data class HistoryUiState(
             dateFilter != TransactionDateFilter.ALL ||
             amountFilter != TransactionAmountFilter.ALL ||
             sortOrder != TransactionSortOrder.NEWEST
+
+    val hasActiveRealFilters: Boolean
+        get() = searchQuery.isNotBlank() ||
+            realStatusFilter != RealAttemptStatusFilter.ALL ||
+            realSortOrder != RealAttemptSortOrder.NEWEST
 }
 
 class HistoryViewModel(
@@ -103,6 +136,8 @@ class HistoryViewModel(
     private val dateFilterFlow = MutableStateFlow(TransactionDateFilter.ALL)
     private val amountFilterFlow = MutableStateFlow(TransactionAmountFilter.ALL)
     private val sortOrderFlow = MutableStateFlow(TransactionSortOrder.NEWEST)
+    private val realStatusFilterFlow = MutableStateFlow(RealAttemptStatusFilter.ALL)
+    private val realSortOrderFlow = MutableStateFlow(RealAttemptSortOrder.NEWEST)
     private val refreshingFlow = MutableStateFlow(false)
 
     private val _uiState = MutableStateFlow(HistoryUiState())
@@ -110,7 +145,7 @@ class HistoryViewModel(
 
     init {
         viewModelScope.launch {
-            val filtersFlow = combine(
+            val demoFilterFlow = combine(
                 searchQueryFlow,
                 statusFilterFlow,
                 riskFilterFlow,
@@ -124,12 +159,25 @@ class HistoryViewModel(
                     dateFilter = date,
                     amountFilter = amount,
                     sortOrder = TransactionSortOrder.NEWEST,
+                    realStatusFilter = RealAttemptStatusFilter.ALL,
+                    realSortOrder = RealAttemptSortOrder.NEWEST,
                     refreshing = false,
                 )
             }.combine(sortOrderFlow) { params, sort ->
                 params.copy(sortOrder = sort)
-            }.combine(refreshingFlow) { params, refreshing ->
-                params.copy(refreshing = refreshing)
+            }
+
+            val filtersFlow = combine(
+                demoFilterFlow,
+                realStatusFilterFlow,
+                realSortOrderFlow,
+                refreshingFlow,
+            ) { params, realStatus, realSort, refreshing ->
+                params.copy(
+                    realStatusFilter = realStatus,
+                    realSortOrder = realSort,
+                    refreshing = refreshing,
+                )
             }
 
             val realAttemptsSource: Flow<List<RealPaymentAttempt>> =
@@ -148,7 +196,12 @@ class HistoryViewModel(
                     nowMillis = timeProvider(),
                 )
                 val sortedReal = allRealAttempts.sortedByDescending { it.timestampMillis }
-                val filteredReal = filterRealAttempts(sortedReal, params.query)
+                val filteredReal = filterAndSortRealAttempts(
+                    attempts = sortedReal,
+                    rawQuery = params.query,
+                    statusFilter = params.realStatusFilter,
+                    sortOrder = params.realSortOrder,
+                )
                 HistoryUiState(
                     isLoading = false,
                     isRefreshing = params.refreshing,
@@ -158,6 +211,8 @@ class HistoryViewModel(
                     dateFilter = params.dateFilter,
                     amountFilter = params.amountFilter,
                     sortOrder = params.sortOrder,
+                    realStatusFilter = params.realStatusFilter,
+                    realSortOrder = params.realSortOrder,
                     totalTransactionCount = sortedAll.size,
                     successTransactionCount = sortedAll.count {
                         it.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
@@ -170,6 +225,10 @@ class HistoryViewModel(
                     transactions = filtered,
                     allRealAttempts = sortedReal,
                     realAttempts = filteredReal,
+                    unreviewedInterruptedCount = sortedReal.count {
+                        it.status == RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION &&
+                            !it.hasUserObservation
+                    },
                 )
             }.collect { nextState ->
                 _uiState.value = nextState
@@ -201,6 +260,14 @@ class HistoryViewModel(
         sortOrderFlow.value = sortOrder
     }
 
+    fun onRealStatusFilterChange(filter: RealAttemptStatusFilter) {
+        realStatusFilterFlow.value = filter
+    }
+
+    fun onRealSortOrderChange(sortOrder: RealAttemptSortOrder) {
+        realSortOrderFlow.value = sortOrder
+    }
+
     fun clearFilters() {
         searchQueryFlow.value = ""
         statusFilterFlow.value = TransactionStatusFilter.ALL
@@ -208,6 +275,29 @@ class HistoryViewModel(
         dateFilterFlow.value = TransactionDateFilter.ALL
         amountFilterFlow.value = TransactionAmountFilter.ALL
         sortOrderFlow.value = TransactionSortOrder.NEWEST
+    }
+
+    fun clearRealFilters() {
+        searchQueryFlow.value = ""
+        realStatusFilterFlow.value = RealAttemptStatusFilter.ALL
+        realSortOrderFlow.value = RealAttemptSortOrder.NEWEST
+    }
+
+    fun recordUserObservation(
+        attemptId: String,
+        checkedUpiApp: Boolean,
+        checkedBankStatement: Boolean,
+        userReportedStatus: UserReportedPaymentStatus?,
+    ) {
+        val repo = realPaymentRepository ?: return
+        viewModelScope.launch {
+            repo.recordUserReportedObservation(
+                attemptId = attemptId,
+                checkedUpiApp = checkedUpiApp,
+                checkedBankStatement = checkedBankStatement,
+                userReportedStatus = userReportedStatus,
+            )
+        }
     }
 
     fun refresh() {
@@ -225,6 +315,8 @@ class HistoryViewModel(
                     dateFilter = dateFilterFlow.value,
                     amountFilter = amountFilterFlow.value,
                     sortOrder = sortOrderFlow.value,
+                    realStatusFilter = realStatusFilterFlow.value,
+                    realSortOrder = realSortOrderFlow.value,
                     refreshing = false,
                 )
                 val filtered = filterAndSortTransactions(
@@ -235,7 +327,12 @@ class HistoryViewModel(
                 val latestReal = realPaymentRepository?.getAllAttemptsOnce()
                     ?.sortedByDescending { it.timestampMillis }
                     ?: emptyList()
-                val filteredReal = filterRealAttempts(latestReal, searchQueryFlow.value)
+                val filteredReal = filterAndSortRealAttempts(
+                    attempts = latestReal,
+                    rawQuery = searchQueryFlow.value,
+                    statusFilter = realStatusFilterFlow.value,
+                    sortOrder = realSortOrderFlow.value,
+                )
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -251,6 +348,10 @@ class HistoryViewModel(
                         transactions = filtered,
                         allRealAttempts = latestReal,
                         realAttempts = filteredReal,
+                        unreviewedInterruptedCount = latestReal.count { attempt ->
+                            attempt.status == RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION &&
+                                !attempt.hasUserObservation
+                        },
                     )
                 }
             } finally {
@@ -265,18 +366,42 @@ class HistoryViewModel(
     fun observeRealAttemptById(attemptId: String): Flow<RealPaymentAttempt?> =
         realPaymentRepository?.observeAttemptById(attemptId) ?: flowOf(null)
 
-    private fun filterRealAttempts(
+    private fun filterAndSortRealAttempts(
         attempts: List<RealPaymentAttempt>,
         rawQuery: String,
+        statusFilter: RealAttemptStatusFilter,
+        sortOrder: RealAttemptSortOrder,
     ): List<RealPaymentAttempt> {
         val trimmedQuery = rawQuery.trim().lowercase()
-        if (trimmedQuery.isEmpty()) return attempts
-        return attempts.filter { attempt ->
-            (attempt.recipientName?.lowercase()?.contains(trimmedQuery) == true) ||
-                attempt.recipientUpiId.lowercase().contains(trimmedQuery) ||
-                attempt.id.lowercase().contains(trimmedQuery) ||
-                attempt.paySathiRef.lowercase().contains(trimmedQuery) ||
-                (attempt.transactionNote?.lowercase()?.contains(trimmedQuery) == true)
+        val filtered = attempts.filter { attempt ->
+            val matchesStatus = statusFilter.targetStatus == null ||
+                attempt.status == statusFilter.targetStatus
+
+            val matchesQuery = if (trimmedQuery.isEmpty()) {
+                true
+            } else {
+                (attempt.recipientName?.lowercase()?.contains(trimmedQuery) == true) ||
+                    attempt.recipientUpiId.lowercase().contains(trimmedQuery) ||
+                    attempt.id.lowercase().contains(trimmedQuery) ||
+                    attempt.paySathiRef.lowercase().contains(trimmedQuery) ||
+                    (attempt.externalTxnRef?.lowercase()?.contains(trimmedQuery) == true) ||
+                    (attempt.transactionNote?.lowercase()?.contains(trimmedQuery) == true)
+            }
+
+            matchesStatus && matchesQuery
+        }
+
+        return when (sortOrder) {
+            RealAttemptSortOrder.NEWEST -> filtered.sortedByDescending { it.timestampMillis }
+            RealAttemptSortOrder.OLDEST -> filtered.sortedBy { it.timestampMillis }
+            RealAttemptSortOrder.AMOUNT_HIGH -> filtered.sortedWith(
+                compareByDescending<RealPaymentAttempt> { it.amountPaise }
+                    .thenByDescending { it.timestampMillis }
+            )
+            RealAttemptSortOrder.AMOUNT_LOW -> filtered.sortedWith(
+                compareBy<RealPaymentAttempt> { it.amountPaise }
+                    .thenByDescending { it.timestampMillis }
+            )
         }
     }
 
