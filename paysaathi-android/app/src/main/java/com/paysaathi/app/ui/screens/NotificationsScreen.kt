@@ -64,13 +64,9 @@ import com.paysaathi.app.ui.components.PaySathiEmptyStateCard
 import com.paysaathi.app.ui.notifications.NotificationFilter
 import com.paysaathi.app.ui.notifications.NotificationsUiState
 import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
 import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
-import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
 import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,8 +183,8 @@ fun NotificationsScreen(
                         } else {
                             "Select All above to view notifications from other categories."
                         },
-                        accentColor = TealAccent,
-                        iconBackground = NavyPrimaryContainer,
+                        accentColor = MaterialTheme.paySathiColors.tealText,
+                        iconBackground = MaterialTheme.paySathiColors.navyContainer,
                     )
                 }
             } else {
@@ -247,31 +243,32 @@ private fun NotificationItemCard(
     onMarkRead: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     val (icon, iconBg, iconTint) = when (notification.category) {
         NotificationCategory.PAYMENT_SUCCESS -> Triple(
             Icons.Rounded.CheckCircle,
-            SafeEmeraldBg,
-            SafeEmerald,
+            semantic.safeContainer,
+            semantic.safeContent,
         )
         NotificationCategory.PAYMENT_FAILED -> Triple(
             Icons.Rounded.ErrorOutline,
-            AlertRedBg,
-            AlertRed,
+            semantic.alertContainer,
+            semantic.alertContent,
         )
         NotificationCategory.HIGH_RISK_QR -> Triple(
             Icons.Rounded.WarningAmber,
-            AlertRedBg,
-            AlertRed,
+            semantic.alertContainer,
+            semantic.alertContent,
         )
         NotificationCategory.SECURITY_TIP -> Triple(
             Icons.Rounded.Security,
-            TealAccentContainer,
-            TealAccent,
+            semantic.tealContainer,
+            semantic.tealText,
         )
         NotificationCategory.APP_INFO -> Triple(
             Icons.Rounded.Info,
-            NavyPrimaryContainer,
-            NavyPrimary,
+            semantic.navyContainer,
+            semantic.navyText,
         )
     }
 
@@ -421,7 +418,7 @@ private fun NotificationItemCard(
                                 text = "View Details",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = TealAccent,
+                                color = semantic.tealText,
                             )
                         }
                     }

@@ -435,6 +435,17 @@ class QrSafetyAnalyzerTest {
             recordsFlow.value = listOf(transaction) + recordsFlow.value
         }
 
+        override suspend fun insertTransactions(transactions: List<SimulatedTransactionEntity>) {
+            val incoming = transactions.map { it.id }.toSet()
+            recordsFlow.value = transactions + recordsFlow.value.filterNot { it.id in incoming }
+        }
+
+        override suspend fun deleteAllTransactions(): Int {
+            val count = recordsFlow.value.size
+            recordsFlow.value = emptyList()
+            return count
+        }
+
         override fun observeAllTransactions(): Flow<List<SimulatedTransactionEntity>> = recordsFlow
 
         override suspend fun getAllTransactionsOnce(): List<SimulatedTransactionEntity> = recordsFlow.value

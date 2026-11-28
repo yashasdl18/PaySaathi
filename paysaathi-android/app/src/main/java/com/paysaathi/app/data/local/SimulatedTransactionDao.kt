@@ -12,6 +12,12 @@ interface SimulatedTransactionDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertTransaction(transaction: SimulatedTransactionEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTransactions(transactions: List<SimulatedTransactionEntity>)
+
+    @Query("DELETE FROM simulated_transactions")
+    suspend fun deleteAllTransactions(): Int
+
     @Query("SELECT * FROM simulated_transactions ORDER BY timestampMillis DESC")
     fun observeAllTransactions(): Flow<List<SimulatedTransactionEntity>>
 

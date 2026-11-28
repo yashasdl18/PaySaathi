@@ -30,6 +30,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -45,6 +46,7 @@ import com.paysaathi.app.data.local.PaySathiDatabase
 import com.paysaathi.app.data.local.SettingsDataStore
 import com.paysaathi.app.data.local.SettingsStorage
 import com.paysaathi.app.data.notifications.SystemNotificationHelper
+import com.paysaathi.app.data.repository.DemoSampleGenerationMode
 import com.paysaathi.app.data.repository.NotificationRepository
 import com.paysaathi.app.data.repository.TransactionRepository
 import com.paysaathi.app.domain.model.DashboardTransactionStats
@@ -53,6 +55,7 @@ import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.domain.safety.QrRiskLevel
 import com.paysaathi.app.ui.history.HistoryViewModel
 import com.paysaathi.app.ui.history.TransactionDetailsScreen
+import com.paysaathi.app.ui.insights.InsightsViewModel
 import com.paysaathi.app.ui.notifications.NotificationsViewModel
 import com.paysaathi.app.ui.payment.PaymentConfirmationScreen
 import com.paysaathi.app.ui.payment.PaymentProcessingScreen
@@ -82,6 +85,7 @@ private const val ROUTE_PAYMENT_RESULT = "payment_result"
 private const val ROUTE_NOTIFICATIONS = "notifications_center"
 private const val ROUTE_SETTINGS = "app_settings"
 private const val ROUTE_ABOUT = "about_paysathi"
+private const val ROUTE_INSIGHTS = "transaction_insights"
 private const val ROUTE_TRANSACTION_DETAILS_PATTERN = "transaction_details/{transactionId}"
 
 private fun transactionDetailsRoute(transactionId: String): String =
@@ -146,6 +150,14 @@ fun MainHomeShell(
         }
     }
 
+    val insightsViewModel: InsightsViewModel = if (transactionRepository == null) {
+        viewModel(factory = InsightsViewModel.provideFactory(resolvedTransactionRepository))
+    } else {
+        remember(resolvedTransactionRepository) {
+            InsightsViewModel(transactionRepository = resolvedTransactionRepository)
+        }
+    }
+
     val notificationsViewModel: NotificationsViewModel = if (notificationRepository == null) {
         viewModel(factory = NotificationsViewModel.provideFactory(resolvedNotificationRepository))
     } else {
@@ -164,11 +176,15 @@ fun MainHomeShell(
 
     val paymentUiState by paymentViewModel.uiState.collectAsStateWithLifecycle()
     val historyUiState by historyViewModel.uiState.collectAsStateWithLifecycle()
+    val insightsUiState by insightsViewModel.uiState.collectAsStateWithLifecycle()
     val notificationsUiState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
     val appSettings by settingsViewModel.settingsState.collectAsStateWithLifecycle()
     val dashboardStats by remember(resolvedTransactionRepository) {
         resolvedTransactionRepository.observeDashboardStats()
     }.collectAsStateWithLifecycle(initialValue = DashboardTransactionStats())
+
+    var isDemoActionInProgress by remember { mutableStateOf(false) }
+    var demoActionMessage by remember { mutableStateOf<String?>(null) }
 
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -267,6 +283,24 @@ fun MainHomeShell(
         }
     }
 
+    fun runDemoAction(action: suspend () -> String) {
+        if (isDemoActionInProgress) return
+        isDemoActionInProgress = true
+        coroutineScope.launch {
+            try {
+                demoActionMessage = action()
+            } finally {
+                isDemoActionInProgress = false
+            }
+        }
+    }
+
+    fun openInsights() {
+        tabNavController.navigate(ROUTE_INSIGHTS) {
+            launchSingleTop = true
+        }
+    }
+
     Scaffold(
         bottomBar = {
             if (isTopLevelTab) {
@@ -290,6 +324,9 @@ fun MainHomeShell(
                                 Text(
                                     text = tab.label,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
@@ -333,6 +370,7 @@ fun MainHomeShell(
                             launchSingleTop = true
                         }
                     },
+                    onOpenInsights = ::openInsights,
                 )
             }
             composable(BottomTab.SECURITY.route) {
@@ -347,6 +385,9 @@ fun MainHomeShell(
                     onSearchQueryChange = historyViewModel::onSearchQueryChange,
                     onStatusFilterChange = historyViewModel::onStatusFilterChange,
                     onRiskFilterChange = historyViewModel::onRiskFilterChange,
+                    onDateFilterChange = historyViewModel::onDateFilterChange,
+                    onAmountFilterChange = historyViewModel::onAmountFilterChange,
+                    onSortOrderChange = historyViewModel::onSortOrderChange,
                     onClearFilters = historyViewModel::clearFilters,
                     onRefresh = historyViewModel::refresh,
                     onTransactionClick = { txnId ->
@@ -354,6 +395,7 @@ fun MainHomeShell(
                             launchSingleTop = true
                         }
                     },
+                    onOpenInsights = ::openInsights,
                 )
             }
             composable(BottomTab.PROFILE.route) {
@@ -364,6 +406,7 @@ fun MainHomeShell(
                     profileError = profileError,
                     onClearProfileMessages = onClearProfileMessages,
                     onOpenSettings = {
+                        demoActionMessage = null
                         tabNavController.navigate(ROUTE_SETTINGS) {
                             launchSingleTop = true
                         }
@@ -375,6 +418,14 @@ fun MainHomeShell(
                             launchSingleTop = true
                         }
                     },
+                )
+            }
+
+            composable(ROUTE_INSIGHTS) {
+                InsightsScreen(
+                    uiState = insightsUiState,
+                    onSelectPeriod = insightsViewModel::selectPeriod,
+                    onBack = { tabNavController.popBackStack() },
                 )
             }
 
@@ -412,6 +463,42 @@ fun MainHomeShell(
                     },
                     onLogout = onLogout,
                     onBack = { tabNavController.popBackStack() },
+                    isDemoActionInProgress = isDemoActionInProgress,
+                    demoActionMessage = demoActionMessage,
+                    demoTransactionCount = historyUiState.totalTransactionCount,
+                    notificationCount = notificationsUiState.allNotifications.size,
+                    onClearDemoTransactions = {
+                        runDemoAction {
+                            val deleted = resolvedTransactionRepository.clearAllTransactions()
+                            "Cleared $deleted simulated demo transaction(s). Your account remains intact."
+                        }
+                    },
+                    onClearNotifications = {
+                        runDemoAction {
+                            resolvedNotificationRepository.clearAll()
+                            "Cleared in-app notification history."
+                        }
+                    },
+                    onResetPreferences = {
+                        runDemoAction {
+                            resolvedSettingsStorage.resetToDefaults()
+                            "Restored default appearance, text size, and alert preferences."
+                        }
+                    },
+                    onResetAllDemoData = {
+                        runDemoAction {
+                            val deletedTxns = resolvedTransactionRepository.clearAllTransactions()
+                            resolvedNotificationRepository.clearAll()
+                            resolvedSettingsStorage.resetToDefaults()
+                            "Reset complete ($deletedTxns demo transaction(s), notifications, and preferences cleared). Your registered account and login session remain active."
+                        }
+                    },
+                    onGenerateSampleTransactions = { mode ->
+                        runDemoAction {
+                            val created = resolvedTransactionRepository.generateSampleDemoTransactions(mode)
+                            "Generated ${created.size} clearly-marked DEMO transaction(s) (${mode.label})."
+                        }
+                    },
                 )
             }
 

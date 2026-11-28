@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.paysaathi.app.domain.model.TextScaleMode
 
@@ -48,6 +51,61 @@ private val DarkColors = darkColorScheme(
     outline = OutlineDark,
 )
 
+val LocalPaySathiDarkTheme = compositionLocalOf { false }
+
+data class PaySathiSemanticColors(
+    val safeContent: Color,
+    val safeContainer: Color,
+    val safeBorder: Color,
+    val cautionContent: Color,
+    val cautionContainer: Color,
+    val cautionBorder: Color,
+    val alertContent: Color,
+    val alertContainer: Color,
+    val alertBorder: Color,
+    val navyText: Color,
+    val navyContainer: Color,
+    val tealText: Color,
+    val tealContainer: Color,
+)
+
+private val LightSemanticColors = PaySathiSemanticColors(
+    safeContent = SafeEmerald,
+    safeContainer = SafeEmeraldBg,
+    safeBorder = SafeEmeraldBorder,
+    cautionContent = Color(0xFF78350F),
+    cautionContainer = CautionAmberBg,
+    cautionBorder = CautionAmberBorder,
+    alertContent = AlertRed,
+    alertContainer = AlertRedBg,
+    alertBorder = AlertRedBorder,
+    navyText = NavyPrimary,
+    navyContainer = NavyPrimaryContainer,
+    tealText = TealAccent,
+    tealContainer = TealAccentContainer,
+)
+
+private val DarkSemanticColors = PaySathiSemanticColors(
+    safeContent = Color(0xFF6EE7B7),
+    safeContainer = SafeEmeraldBgDark,
+    safeBorder = Color(0xFF10B981),
+    cautionContent = Color(0xFFFDE68A),
+    cautionContainer = CautionAmberBgDark,
+    cautionBorder = Color(0xFFF59E0B),
+    alertContent = Color(0xFFFCA5A5),
+    alertContainer = AlertRedBgDark,
+    alertBorder = Color(0xFFEF4444),
+    navyText = TrustBlueDark,
+    navyContainer = TrustBlueContainerDark,
+    tealText = Color(0xFF5EEAD4),
+    tealContainer = Color(0xFF134E4A),
+)
+
+val MaterialTheme.paySathiColors: PaySathiSemanticColors
+    @Composable
+    @ReadOnlyComposable
+    get() = if (LocalPaySathiDarkTheme.current) DarkSemanticColors else LightSemanticColors
+
 @Composable
 fun PaySaathiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -57,9 +115,11 @@ fun PaySaathiTheme(
     val colorScheme = if (darkTheme) DarkColors else LightColors
     val typography = buildPaySaathiTypography(textScaleMode)
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = typography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalPaySathiDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            content = content,
+        )
+    }
 }

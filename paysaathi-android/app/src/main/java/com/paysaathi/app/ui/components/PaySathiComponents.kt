@@ -48,10 +48,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
-import com.paysaathi.app.ui.theme.SafeEmeraldBorder
 import com.paysaathi.app.ui.theme.TealAccent
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @Composable
 fun PaySathiLogoMark(
@@ -215,11 +213,12 @@ fun PaySathiTextField(
 fun SecurityProtectedCard(
     modifier: Modifier = Modifier,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SafeEmeraldBg),
-        border = BorderStroke(1.dp, SafeEmeraldBorder),
+        colors = CardDefaults.cardColors(containerColor = semantic.safeContainer),
+        border = BorderStroke(1.dp, semantic.safeBorder),
     ) {
         Row(
             modifier = Modifier
@@ -247,12 +246,12 @@ fun SecurityProtectedCard(
                     text = "Safety Guides Available",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = SafeEmerald,
+                    color = semantic.safeContent,
                 )
                 Text(
                     text = "DEMO MODE · Manual safety checks & educational guidance",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = SafeEmerald.copy(alpha = 0.85f),
+                    color = semantic.safeContent.copy(alpha = 0.88f),
                 )
             }
         }
@@ -381,7 +380,10 @@ fun SectionHeader(
             }
         }
         if (actionLabel != null && onActionClick != null) {
-            TextButton(onClick = onActionClick) {
+            TextButton(
+                onClick = onActionClick,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) {
                 Text(
                     text = actionLabel,
                     fontWeight = FontWeight.Bold,
@@ -621,7 +623,7 @@ fun PaySathiEmptyStateCard(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    accentColor: Color = NavyPrimary,
+    accentColor: Color = MaterialTheme.paySathiColors.navyText,
     iconBackground: Color = MaterialTheme.colorScheme.primaryContainer,
 ) {
     Card(

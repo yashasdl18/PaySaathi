@@ -44,14 +44,7 @@ import com.paysaathi.app.domain.model.SimulatedTransaction
 import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.safety.QrSafetyAnalyzer
-import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
-import com.paysaathi.app.ui.theme.AlertRedBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
-import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
-import com.paysaathi.app.ui.theme.SafeEmeraldBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,10 +98,11 @@ fun TransactionDetailsScreen(
             return@Scaffold
         }
 
+        val semantic = com.paysaathi.app.ui.theme.paySathiColors
         val isSuccess = transaction.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
-        val statusColor = if (isSuccess) SafeEmerald else AlertRed
-        val statusBg = if (isSuccess) SafeEmeraldBg else AlertRedBg
-        val statusBorder = if (isSuccess) SafeEmeraldBorder else AlertRedBorder
+        val statusColor = if (isSuccess) semantic.safeContent else semantic.alertContent
+        val statusBg = if (isSuccess) semantic.safeContainer else semantic.alertContainer
+        val statusBorder = if (isSuccess) semantic.safeBorder else semantic.alertBorder
 
         Column(
             modifier = Modifier
@@ -166,7 +160,7 @@ fun TransactionDetailsScreen(
                         text = transaction.formattedAmount,
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = NavyPrimary,
+                        color = semantic.navyText,
                     )
 
                     Text(
@@ -180,7 +174,7 @@ fun TransactionDetailsScreen(
                         text = "DEMO TRANSACTION",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = NavyPrimary.copy(alpha = 0.8f),
+                        color = semantic.navyText.copy(alpha = 0.85f),
                     )
 
                     if (!isSuccess && transaction.failureReason != null) {
@@ -228,6 +222,12 @@ fun TransactionDetailsScreen(
                         label = "Note",
                         value = transaction.transactionNote ?: "No note provided",
                     )
+                    if (!transaction.merchantCode.isNullOrBlank()) {
+                        DetailFieldRow(label = "Merchant Code", value = transaction.merchantCode)
+                    }
+                    if (!transaction.qrTransactionRef.isNullOrBlank()) {
+                        DetailFieldRow(label = "QR Reference", value = transaction.qrTransactionRef)
+                    }
                     DetailFieldRow(
                         label = "Timestamp",
                         value = PaymentAmountValidator.formatTimestamp(transaction.timestampMillis),
@@ -297,7 +297,7 @@ fun TransactionDetailsScreen(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = NavyPrimaryContainer.copy(alpha = 0.6f),
+                            color = semantic.navyContainer.copy(alpha = 0.75f),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -308,12 +308,12 @@ fun TransactionDetailsScreen(
                                     text = "Recommended Safety Action",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = NavyPrimary,
+                                    color = semantic.navyText,
                                 )
                                 Text(
                                     text = riskLevel.recommendedAction,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = NavyPrimary,
+                                    color = semantic.navyText,
                                 )
                             }
                         }

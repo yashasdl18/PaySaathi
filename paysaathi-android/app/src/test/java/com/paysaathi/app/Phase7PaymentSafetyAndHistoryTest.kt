@@ -344,6 +344,18 @@ class Phase7PaymentSafetyAndHistoryTest {
             recordsFlow.value = listOf(transaction) + recordsFlow.value
         }
 
+        override suspend fun insertTransactions(transactions: List<SimulatedTransactionEntity>) {
+            val existingIds = recordsFlow.value.map { it.id }.toSet()
+            val fresh = transactions.filterNot { it.id in existingIds }
+            recordsFlow.value = fresh + recordsFlow.value
+        }
+
+        override suspend fun deleteAllTransactions(): Int {
+            val removed = recordsFlow.value.size
+            recordsFlow.value = emptyList()
+            return removed
+        }
+
         override fun observeAllTransactions(): Flow<List<SimulatedTransactionEntity>> =
             recordsFlow.map { list -> list.sortedByDescending { it.timestampMillis } }
 

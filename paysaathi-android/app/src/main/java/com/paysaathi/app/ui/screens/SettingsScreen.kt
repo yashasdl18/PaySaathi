@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,15 +18,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,6 +46,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -59,17 +67,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.BuildConfig
 import com.paysaathi.app.data.notifications.SystemNotificationHelper
+import com.paysaathi.app.data.repository.DemoSampleGenerationMode
 import com.paysaathi.app.domain.model.AppSettings
 import com.paysaathi.app.domain.model.TextScaleMode
 import com.paysaathi.app.domain.model.ThemeMode
 import com.paysaathi.app.ui.components.SectionHeader
 import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.CautionAmber
-import com.paysaathi.app.ui.theme.CautionAmberBg
-import com.paysaathi.app.ui.theme.CautionAmberBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
 import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
+import com.paysaathi.app.ui.theme.paySathiColors
+
+private enum class PendingDemoAction {
+    CLEAR_TRANSACTIONS,
+    CLEAR_NOTIFICATIONS,
+    RESET_PREFERENCES,
+    RESET_ALL_DEMO,
+    GENERATE_SAMPLES,
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,10 +100,22 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    isDemoActionInProgress: Boolean = false,
+    demoActionMessage: String? = null,
+    demoTransactionCount: Int = 0,
+    notificationCount: Int = 0,
+    onClearDemoTransactions: () -> Unit = {},
+    onClearNotifications: () -> Unit = {},
+    onResetPreferences: () -> Unit = {},
+    onResetAllDemoData: () -> Unit = {},
+    onGenerateSampleTransactions: (DemoSampleGenerationMode) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val semantic = MaterialTheme.paySathiColors
     var showLogoutDialog by remember { mutableStateOf(false) }
     var permissionInfoMessage by remember { mutableStateOf<String?>(null) }
+    var selectedGenerationMode by remember { mutableStateOf(DemoSampleGenerationMode.SMALL_SAMPLE_SET) }
+    var pendingDemoAction by remember { mutableStateOf<PendingDemoAction?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -164,7 +190,9 @@ fun SettingsScreen(
                         }
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             ThemeMode.entries.forEach { mode ->
@@ -176,6 +204,7 @@ fun SettingsScreen(
                                         Text(
                                             text = mode.label,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
@@ -194,7 +223,9 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             listOf(
@@ -210,6 +241,7 @@ fun SettingsScreen(
                                         Text(
                                             text = label,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
@@ -282,13 +314,13 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.padding(top = 8.dp))
                     Card(
                         shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = CautionAmberBg),
-                        border = BorderStroke(1.dp, CautionAmberBorder),
+                        colors = CardDefaults.cardColors(containerColor = semantic.cautionContainer),
+                        border = BorderStroke(1.dp, semantic.cautionBorder),
                     ) {
                         Text(
                             text = permissionInfoMessage!!,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF78350F),
+                            color = semantic.cautionContent,
                             modifier = Modifier.padding(12.dp),
                         )
                     }
@@ -327,7 +359,217 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Privacy & App Information
+            // 4. Demo Management Center & Sample Transaction Generator
+            item {
+                SectionHeader(
+                    title = "Demo Management Center",
+                    subtitle = "Manage offline simulated records and sample data",
+                )
+                Spacer(modifier = Modifier.padding(top = 8.dp))
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Science,
+                                    contentDescription = null,
+                                    tint = semantic.tealText,
+                                )
+                                Text(
+                                    text = "Simulation Environment",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = semantic.tealContainer,
+                            ) {
+                                Text(
+                                    text = "DEMO MODE ACTIVE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = semantic.tealText,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "All payments, safety checks, charts, and exports in PaySathi run locally on your device for demonstration and learning. No real bank transfers or UPI money movements happen. Resetting demo data keeps your registered account and login session intact.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        if (demoActionMessage != null) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = semantic.safeContainer,
+                                border = BorderStroke(1.dp, semantic.safeBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = demoActionMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = semantic.safeContent,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        }
+
+                        HorizontalDivider()
+
+                        // Sample Transaction Generator
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = semantic.navyText,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = "Demo Transaction Generator",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        Text(
+                            text = "Optional utility to populate clearly-marked DEMO records for exploring Insights, Charts, Filters, and CSV Export.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            DemoSampleGenerationMode.entries.forEach { mode ->
+                                val selected = selectedGenerationMode == mode
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { selectedGenerationMode = mode },
+                                    enabled = !isDemoActionInProgress,
+                                    label = {
+                                        Text(
+                                            text = mode.label,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = TealAccent,
+                                        selectedLabelColor = Color.White,
+                                    ),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = selectedGenerationMode.description,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        Button(
+                            onClick = { pendingDemoAction = PendingDemoAction.GENERATE_SAMPLES },
+                            enabled = !isDemoActionInProgress,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NavyPrimary,
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isDemoActionInProgress) "Processing..." else "Generate Sample Demo Transactions",
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        Text(
+                            text = "Demo Data Cleanup",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+
+                        DemoActionRowButton(
+                            icon = Icons.Rounded.DeleteSweep,
+                            title = "Reset Demo Transaction History",
+                            subtitle = "$demoTransactionCount simulated record(s) currently stored",
+                            enabled = !isDemoActionInProgress,
+                            onClick = { pendingDemoAction = PendingDemoAction.CLEAR_TRANSACTIONS },
+                        )
+
+                        DemoActionRowButton(
+                            icon = Icons.Rounded.NotificationsOff,
+                            title = "Clear Notification History",
+                            subtitle = "$notificationCount saved in-app notification(s)",
+                            enabled = !isDemoActionInProgress,
+                            onClick = { pendingDemoAction = PendingDemoAction.CLEAR_NOTIFICATIONS },
+                        )
+
+                        DemoActionRowButton(
+                            icon = Icons.Rounded.RestartAlt,
+                            title = "Reset App Preferences",
+                            subtitle = "Restore default Light/System theme, Normal text size & alert settings",
+                            enabled = !isDemoActionInProgress,
+                            onClick = { pendingDemoAction = PendingDemoAction.RESET_PREFERENCES },
+                        )
+
+                        OutlinedButton(
+                            onClick = { pendingDemoAction = PendingDemoAction.RESET_ALL_DEMO },
+                            enabled = !isDemoActionInProgress,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.25.dp, semantic.alertBorder),
+                        ) {
+                            Text(
+                                text = "Reset All Demo Data",
+                                fontWeight = FontWeight.Bold,
+                                color = semantic.alertContent,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 5. Privacy & App Information
             item {
                 SectionHeader(
                     title = "Privacy & App Info",
@@ -351,7 +593,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Lock,
                                 contentDescription = null,
-                                tint = TealAccent,
+                                tint = semantic.tealText,
                                 modifier = Modifier.size(22.dp),
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -389,13 +631,13 @@ fun SettingsScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = TealAccentContainer,
+                                color = semantic.tealContainer,
                             ) {
                                 Text(
                                     text = "DEMO ONLY",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = TealAccent,
+                                    color = semantic.tealText,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
@@ -420,6 +662,7 @@ fun SettingsScreen(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Info,
@@ -443,7 +686,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Logout Action
+            // 6. Logout Action
             item {
                 Button(
                     onClick = { showLogoutDialog = true },
@@ -467,6 +710,72 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.padding(bottom = 12.dp))
             }
         }
+    }
+
+    pendingDemoAction?.let { action ->
+        val (title, body, confirmLabel, isDestructive) = when (action) {
+            PendingDemoAction.CLEAR_TRANSACTIONS -> QuadDemoDialog(
+                title = "Reset Demo Transaction History?",
+                body = "This removes all simulated demo transactions from this device. Your user account, login session, notifications, and preferences remain untouched.",
+                confirmLabel = "Reset Transactions",
+                isDestructive = true,
+            )
+            PendingDemoAction.CLEAR_NOTIFICATIONS -> QuadDemoDialog(
+                title = "Clear Notification History?",
+                body = "This removes all saved in-app notifications on this device. Your demo transactions and user account remain untouched.",
+                confirmLabel = "Clear Notifications",
+                isDestructive = true,
+            )
+            PendingDemoAction.RESET_PREFERENCES -> QuadDemoDialog(
+                title = "Reset App Preferences?",
+                body = "This restores theme, text size, notification toggles, and safety tip preferences back to their defaults.",
+                confirmLabel = "Reset Preferences",
+                isDestructive = false,
+            )
+            PendingDemoAction.RESET_ALL_DEMO -> QuadDemoDialog(
+                title = "Reset All Demo Data?",
+                body = "This clears simulated demo transactions, clears in-app notifications, and resets app preferences. Your registered user account and active login session are preserved.",
+                confirmLabel = "Reset All Demo Data",
+                isDestructive = true,
+            )
+            PendingDemoAction.GENERATE_SAMPLES -> QuadDemoDialog(
+                title = "Generate Sample Demo Transactions?",
+                body = "Adds clearly-marked DEMO records (${selectedGenerationMode.label}) locally for analytics, filters, and export testing. No real money or external UPI calls are involved.",
+                confirmLabel = "Generate Samples",
+                isDestructive = false,
+            )
+        }
+
+        AlertDialog(
+            onDismissRequest = { pendingDemoAction = null },
+            title = { Text(title, fontWeight = FontWeight.Bold) },
+            text = { Text(body) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDemoAction = null
+                        when (action) {
+                            PendingDemoAction.CLEAR_TRANSACTIONS -> onClearDemoTransactions()
+                            PendingDemoAction.CLEAR_NOTIFICATIONS -> onClearNotifications()
+                            PendingDemoAction.RESET_PREFERENCES -> onResetPreferences()
+                            PendingDemoAction.RESET_ALL_DEMO -> onResetAllDemoData()
+                            PendingDemoAction.GENERATE_SAMPLES -> onGenerateSampleTransactions(selectedGenerationMode)
+                        }
+                    },
+                ) {
+                    Text(
+                        text = confirmLabel,
+                        color = if (isDestructive) semantic.alertContent else MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDemoAction = null }) {
+                    Text("Cancel", fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
     }
 
     if (showLogoutDialog) {
@@ -494,6 +803,67 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+private data class QuadDemoDialog(
+    val title: String,
+    val body: String,
+    val confirmLabel: String,
+    val isDestructive: Boolean,
+)
+
+@Composable
+private fun DemoActionRowButton(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

@@ -53,18 +53,10 @@ import androidx.compose.ui.unit.dp
 import com.paysaathi.app.ui.components.FeatureShortcutTile
 import com.paysaathi.app.ui.components.SectionHeader
 import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
-import com.paysaathi.app.ui.theme.AlertRedBorder
 import com.paysaathi.app.ui.theme.CautionAmber
-import com.paysaathi.app.ui.theme.CautionAmberBg
-import com.paysaathi.app.ui.theme.CautionAmberBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
-import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
-import com.paysaathi.app.ui.theme.SafeEmeraldBorder
 import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @Composable
 fun SecurityCenterScreen(
@@ -73,6 +65,7 @@ fun SecurityCenterScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val semantic = MaterialTheme.paySathiColors
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -99,8 +92,8 @@ fun SecurityCenterScreen(
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = SafeEmeraldBg),
-                border = BorderStroke(1.dp, SafeEmeraldBorder),
+                colors = CardDefaults.cardColors(containerColor = semantic.safeContainer),
+                border = BorderStroke(1.dp, semantic.safeBorder),
             ) {
                 Column(
                     modifier = Modifier
@@ -136,16 +129,18 @@ fun SecurityCenterScreen(
                                 Text(
                                     text = "PaySathi Safety Center",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = SafeEmerald,
+                                    color = semantic.safeContent,
                                 )
                                 Text(
                                     text = "Safety Guides Available",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = SafeEmerald,
+                                    color = semantic.safeContent,
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -164,10 +159,10 @@ fun SecurityCenterScreen(
                     Text(
                         text = "Your safety tools and scam-awareness guides are available. Automatic transaction monitoring, device scanning, and automated fraud detection are not enabled.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = SafeEmerald.copy(alpha = 0.92f),
+                        color = semantic.safeContent.copy(alpha = 0.92f),
                     )
 
-                    HorizontalDivider(color = SafeEmeraldBorder)
+                    HorizontalDivider(color = semantic.safeBorder)
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         StatusCapabilityLine("Local app security features (Keystore session & PBKDF2 password hashing)")
@@ -234,8 +229,8 @@ fun SecurityCenterScreen(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = AlertRedBg),
-                border = BorderStroke(1.dp, AlertRedBorder),
+                colors = CardDefaults.cardColors(containerColor = semantic.alertContainer),
+                border = BorderStroke(1.dp, semantic.alertBorder),
             ) {
                 Column(
                     modifier = Modifier
@@ -250,13 +245,13 @@ fun SecurityCenterScreen(
                         Icon(
                             imageVector = Icons.Rounded.Block,
                             contentDescription = null,
-                            tint = AlertRed,
+                            tint = semantic.alertContent,
                         )
                         Text(
                             text = "Never Share With Anyone",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = AlertRed,
+                            color = semantic.alertContent,
                         )
                     }
                     listOf(
@@ -269,7 +264,7 @@ fun SecurityCenterScreen(
                             text = "• $secret",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF7F1D1D),
+                            color = semantic.alertContent,
                         )
                     }
                 }
@@ -303,8 +298,8 @@ fun SecurityCenterScreen(
             Spacer(modifier = Modifier.height(10.dp))
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CautionAmberBg),
-                border = BorderStroke(1.dp, CautionAmberBorder),
+                colors = CardDefaults.cardColors(containerColor = semantic.cautionContainer),
+                border = BorderStroke(1.dp, semantic.cautionBorder),
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -332,18 +327,18 @@ fun SecurityCenterScreen(
                             Text(
                                 text = sign,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = Color(0xFF78350F),
+                                color = semantic.cautionContent,
                             )
                         }
                     }
 
-                    HorizontalDivider(color = CautionAmberBorder)
+                    HorizontalDivider(color = semantic.cautionBorder)
 
                     Text(
                         text = "What To Do If A Request Feels Suspicious",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF78350F),
+                        color = semantic.cautionContent,
                     )
                     Text(
                         text = "1. Pause immediately and cancel any pending payment screen.\n" +
@@ -351,7 +346,7 @@ fun SecurityCenterScreen(
                             "3. Call the person or official business using a number you already trust.\n" +
                             "4. If money was lost, report immediately to your bank, 1930, and cybercrime.gov.in.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF78350F),
+                        color = semantic.cautionContent,
                     )
                 }
             }
@@ -370,8 +365,8 @@ fun SecurityCenterScreen(
                     subtitle = "Inspect a UPI QR code's payee ID, name, and amount locally before deciding. Scanning does not verify recipient trustworthiness.",
                     badgeText = "Manual Check",
                     icon = Icons.Rounded.QrCodeScanner,
-                    iconTint = NavyPrimary,
-                    iconBackground = NavyPrimaryContainer,
+                    iconTint = semantic.navyText,
+                    iconBackground = semantic.navyContainer,
                     onClick = onOpenQrScanner,
                 )
 
@@ -395,16 +390,18 @@ fun SecurityCenterScreen(
                                 text = "QR Safety Analyzer",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.weight(1f),
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = TealAccentContainer,
+                                color = semantic.tealContainer,
                             ) {
                                 Text(
                                     text = "Basic Offline Risk Analysis — DEMO",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = TealAccent,
+                                    color = semantic.tealText,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
@@ -449,8 +446,8 @@ fun SecurityCenterScreen(
                         subtitle = "Pre-payment pressure check",
                         badgeText = "Planned",
                         icon = Icons.Rounded.Shield,
-                        iconTint = TealAccent,
-                        iconBackground = TealAccentContainer,
+                        iconTint = semantic.tealText,
+                        iconBackground = semantic.tealContainer,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.PAY_GUARD) },
                         modifier = Modifier.weight(1f),
                     )
@@ -459,8 +456,8 @@ fun SecurityCenterScreen(
                         subtitle = "Analyze SMS & links",
                         badgeText = "Planned",
                         icon = Icons.Rounded.Psychology,
-                        iconTint = NavyPrimary,
-                        iconBackground = NavyPrimaryContainer,
+                        iconTint = semantic.navyText,
+                        iconBackground = semantic.navyContainer,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.AI_SCAM_DETECTOR) },
                         modifier = Modifier.weight(1f),
                     )
@@ -470,8 +467,8 @@ fun SecurityCenterScreen(
                     subtitle = "Practice identifying common digital payment scams with safe examples",
                     badgeText = "Planned",
                     icon = Icons.Rounded.School,
-                    iconTint = NavyPrimary,
-                    iconBackground = NavyPrimaryContainer,
+                    iconTint = semantic.navyText,
+                    iconBackground = semantic.navyContainer,
                     onClick = { onOpenPlaceholderFeature(PlaceholderFeature.SCAM_AWARENESS) },
                 )
             }
@@ -481,8 +478,8 @@ fun SecurityCenterScreen(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = AlertRedBg),
-                border = BorderStroke(1.dp, AlertRedBorder),
+                colors = CardDefaults.cardColors(containerColor = semantic.alertContainer),
+                border = BorderStroke(1.dp, semantic.alertBorder),
             ) {
                 Column(
                     modifier = Modifier
@@ -497,26 +494,26 @@ fun SecurityCenterScreen(
                         Icon(
                             imageVector = Icons.Rounded.CrisisAlert,
                             contentDescription = null,
-                            tint = AlertRed,
+                            tint = semantic.alertContent,
                             modifier = Modifier.size(26.dp),
                         )
                         Text(
                             text = "Cybercrime & Fraud Reporting (India)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = AlertRed,
+                            color = semantic.alertContent,
                         )
                     }
 
                     Text(
                         text = "• Emergency Helpline (1930): Call India's National Cybercrime Helpline immediately during the golden hour to request a hold on suspected fraudulent transfers.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF7F1D1D),
+                        color = semantic.alertContent,
                     )
                     Text(
                         text = "• National Cybercrime Portal (cybercrime.gov.in): File a formal online financial fraud report with transaction UTR/reference details.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF7F1D1D),
+                        color = semantic.alertContent,
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -525,7 +522,7 @@ fun SecurityCenterScreen(
                         Icon(
                             imageVector = Icons.Rounded.AccountBalance,
                             contentDescription = null,
-                            tint = Color(0xFF7F1D1D),
+                            tint = semantic.alertContent,
                             modifier = Modifier
                                 .padding(top = 2.dp)
                                 .size(18.dp),
@@ -533,7 +530,7 @@ fun SecurityCenterScreen(
                         Text(
                             text = "Bank / Payment App Support: Also contact your bank or UPI provider through their official in-app support or the number printed on your debit card to freeze accounts and raise a dispute.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF7F1D1D),
+                            color = semantic.alertContent,
                         )
                     }
 
@@ -567,16 +564,16 @@ fun SecurityCenterScreen(
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp),
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.5.dp, AlertRed),
+                            border = BorderStroke(1.5.dp, semantic.alertBorder),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.OpenInNew,
                                 contentDescription = null,
-                                tint = AlertRed,
+                                tint = semantic.alertContent,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("cybercrime.gov.in", fontWeight = FontWeight.Bold, color = AlertRed)
+                            Text("cybercrime.gov.in", fontWeight = FontWeight.Bold, color = semantic.alertContent)
                         }
                     }
 
@@ -602,6 +599,7 @@ fun SecurityCenterScreen(
 
 @Composable
 private fun StatusCapabilityLine(text: String) {
+    val semantic = MaterialTheme.paySathiColors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -609,14 +607,14 @@ private fun StatusCapabilityLine(text: String) {
         Icon(
             imageVector = Icons.Rounded.CheckCircle,
             contentDescription = null,
-            tint = SafeEmerald,
+            tint = semantic.safeContent,
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
-            color = SafeEmerald,
+            color = semantic.safeContent,
         )
     }
 }
@@ -626,6 +624,7 @@ private fun SecurityInfoTipCard(
     title: String,
     body: String,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -640,14 +639,14 @@ private fun SecurityInfoTipCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = NavyPrimaryContainer,
+                color = semantic.navyContainer,
                 modifier = Modifier.size(40.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Lightbulb,
                         contentDescription = null,
-                        tint = NavyPrimary,
+                        tint = semantic.navyText,
                         modifier = Modifier.size(22.dp),
                     )
                 }

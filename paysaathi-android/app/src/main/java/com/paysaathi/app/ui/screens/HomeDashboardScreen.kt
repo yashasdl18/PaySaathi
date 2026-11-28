@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CrisisAlert
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -66,13 +67,7 @@ import com.paysaathi.app.ui.components.QuickActionTile
 import com.paysaathi.app.ui.components.SectionHeader
 import com.paysaathi.app.ui.components.SecurityOverviewCard
 import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
-import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
-import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
-import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
+import com.paysaathi.app.ui.theme.paySathiColors
 import java.util.Calendar
 
 fun greetingPrefixForHour(hourOfDay: Int): String = when (hourOfDay) {
@@ -95,9 +90,11 @@ fun HomeDashboardScreen(
     unreadNotificationCount: Int = 0,
     onTransactionClick: (String) -> Unit = {},
     currentHourOfDay: Int = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
+    onOpenInsights: () -> Unit = {},
 ) {
     val displayName = userName.trim().ifEmpty { "User" }
     val greetingPrefix = remember(currentHourOfDay) { greetingPrefixForHour(currentHourOfDay) }
+    val semantic = MaterialTheme.paySathiColors
 
     var contentVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -215,8 +212,8 @@ fun HomeDashboardScreen(
                         subtitle = "UPI QR preview",
                         icon = Icons.Rounded.QrCodeScanner,
                         containerColor = MaterialTheme.colorScheme.surface,
-                        iconBackground = NavyPrimaryContainer,
-                        iconTint = NavyPrimary,
+                        iconBackground = semantic.navyContainer,
+                        iconTint = semantic.navyText,
                         onClick = onOpenQrScanner,
                         modifier = Modifier.weight(1f),
                     )
@@ -225,8 +222,8 @@ fun HomeDashboardScreen(
                         subtitle = "Guided transfer",
                         icon = Icons.Rounded.Send,
                         containerColor = MaterialTheme.colorScheme.surface,
-                        iconBackground = TealAccentContainer,
-                        iconTint = TealAccent,
+                        iconBackground = semantic.tealContainer,
+                        iconTint = semantic.tealText,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.SEND_MONEY) },
                         modifier = Modifier.weight(1f),
                     )
@@ -241,8 +238,8 @@ fun HomeDashboardScreen(
                         subtitle = "Activity & logs",
                         icon = Icons.Rounded.History,
                         containerColor = MaterialTheme.colorScheme.surface,
-                        iconBackground = NavyPrimaryContainer,
-                        iconTint = NavyPrimary,
+                        iconBackground = semantic.navyContainer,
+                        iconTint = semantic.navyText,
                         onClick = onHistoryShortcutClick,
                         modifier = Modifier.weight(1f),
                     )
@@ -251,8 +248,8 @@ fun HomeDashboardScreen(
                         subtitle = "Safety checklist",
                         icon = Icons.Rounded.Shield,
                         containerColor = MaterialTheme.colorScheme.surface,
-                        iconBackground = TealAccentContainer,
-                        iconTint = TealAccent,
+                        iconBackground = semantic.tealContainer,
+                        iconTint = semantic.tealText,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.PAY_GUARD) },
                         modifier = Modifier.weight(1f),
                     )
@@ -260,7 +257,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Phase 7: Live Room-backed Demo Payment Summary & Recent Activity
+        // Phase 7 + Phase 9: Live Room-backed Demo Payment Summary, Recent Activity & Insights access
         item {
             SectionHeader(
                 title = "Demo Payment Summary",
@@ -273,6 +270,7 @@ fun HomeDashboardScreen(
             DemoTransactionStatsSection(
                 stats = dashboardStats,
                 onViewAllHistory = onHistoryShortcutClick,
+                onOpenInsights = onOpenInsights,
                 onTransactionClick = onTransactionClick,
             )
         }
@@ -295,8 +293,8 @@ fun HomeDashboardScreen(
                         subtitle = "Check QR payees safely",
                         badgeText = "Preview",
                         icon = Icons.Rounded.QrCodeScanner,
-                        iconTint = NavyPrimary,
-                        iconBackground = NavyPrimaryContainer,
+                        iconTint = semantic.navyText,
+                        iconBackground = semantic.navyContainer,
                         onClick = onOpenQrScanner,
                         modifier = Modifier.weight(1f),
                     )
@@ -305,8 +303,8 @@ fun HomeDashboardScreen(
                         subtitle = "Pre-payment safety check",
                         badgeText = "Soon",
                         icon = Icons.Rounded.Shield,
-                        iconTint = TealAccent,
-                        iconBackground = TealAccentContainer,
+                        iconTint = semantic.tealText,
+                        iconBackground = semantic.tealContainer,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.PAY_GUARD) },
                         modifier = Modifier.weight(1f),
                     )
@@ -321,8 +319,8 @@ fun HomeDashboardScreen(
                         subtitle = "Explain suspicious SMS",
                         badgeText = "Soon",
                         icon = Icons.Rounded.Psychology,
-                        iconTint = NavyPrimary,
-                        iconBackground = NavyPrimaryContainer,
+                        iconTint = semantic.navyText,
+                        iconBackground = semantic.navyContainer,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.AI_SCAM_DETECTOR) },
                         modifier = Modifier.weight(1f),
                     )
@@ -331,8 +329,8 @@ fun HomeDashboardScreen(
                         subtitle = "Learn fraud patterns",
                         badgeText = "Soon",
                         icon = Icons.Rounded.School,
-                        iconTint = TealAccent,
-                        iconBackground = TealAccentContainer,
+                        iconTint = semantic.tealText,
+                        iconBackground = semantic.tealContainer,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.SCAM_AWARENESS) },
                         modifier = Modifier.weight(1f),
                     )
@@ -347,9 +345,9 @@ fun HomeDashboardScreen(
                         subtitle = "1930 helpline & urgent steps",
                         badgeText = "Soon",
                         icon = Icons.Rounded.CrisisAlert,
-                        containerColor = AlertRedBg,
-                        iconTint = AlertRed,
-                        iconBackground = Color.White,
+                        containerColor = semantic.alertContainer,
+                        iconTint = semantic.alertContent,
+                        iconBackground = MaterialTheme.colorScheme.surface,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.EMERGENCY_KIT) },
                         modifier = Modifier.weight(1f),
                     )
@@ -357,8 +355,8 @@ fun HomeDashboardScreen(
                         title = "Transaction History",
                         subtitle = "View recent activity",
                         icon = Icons.Rounded.History,
-                        iconTint = NavyPrimary,
-                        iconBackground = NavyPrimaryContainer,
+                        iconTint = semantic.navyText,
+                        iconBackground = semantic.navyContainer,
                         onClick = onHistoryShortcutClick,
                         modifier = Modifier.weight(1f),
                     )
@@ -373,8 +371,10 @@ fun HomeDashboardScreen(
 private fun DemoTransactionStatsSection(
     stats: DashboardTransactionStats,
     onViewAllHistory: () -> Unit,
+    onOpenInsights: () -> Unit,
     onTransactionClick: (String) -> Unit,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -392,7 +392,10 @@ private fun DemoTransactionStatsSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
                         text = "Successful Demo Total",
                         style = MaterialTheme.typography.labelLarge,
@@ -408,13 +411,13 @@ private fun DemoTransactionStatsSection(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = TealAccentContainer,
+                    color = semantic.tealContainer,
                 ) {
                     Text(
                         text = "DEMO ONLY",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = TealAccent,
+                        color = semantic.tealText,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
@@ -427,22 +430,22 @@ private fun DemoTransactionStatsSection(
                 StatCountBox(
                     label = "Total",
                     count = stats.totalCount,
-                    bgColor = NavyPrimaryContainer,
-                    textColor = NavyPrimary,
+                    bgColor = semantic.navyContainer,
+                    textColor = semantic.navyText,
                     modifier = Modifier.weight(1f),
                 )
                 StatCountBox(
                     label = "Successful",
                     count = stats.successCount,
-                    bgColor = SafeEmeraldBg,
-                    textColor = SafeEmerald,
+                    bgColor = semantic.safeContainer,
+                    textColor = semantic.safeContent,
                     modifier = Modifier.weight(1f),
                 )
                 StatCountBox(
                     label = "Failed",
                     count = stats.failedCount,
-                    bgColor = AlertRedBg,
-                    textColor = AlertRed,
+                    bgColor = semantic.alertContainer,
+                    textColor = semantic.alertContent,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -457,14 +460,14 @@ private fun DemoTransactionStatsSection(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = NavyPrimaryContainer,
+                        color = semantic.navyContainer,
                         modifier = Modifier.size(44.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.ReceiptLong,
                                 contentDescription = null,
-                                tint = NavyPrimary,
+                                tint = semantic.navyText,
                                 modifier = Modifier.size(22.dp),
                             )
                         }
@@ -482,6 +485,27 @@ private fun DemoTransactionStatsSection(
                         )
                     }
                 }
+
+                OutlinedButton(
+                    onClick = onOpenInsights,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BarChart,
+                        contentDescription = null,
+                        tint = semantic.tealText,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "View Transaction Insights",
+                        fontWeight = FontWeight.Bold,
+                        color = semantic.tealText,
+                    )
+                }
             } else {
                 Text(
                     text = "Recent Demo Activity",
@@ -498,25 +522,48 @@ private fun DemoTransactionStatsSection(
                     }
                 }
 
-                OutlinedButton(
-                    onClick = onViewAllHistory,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.History,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "View All History",
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenInsights,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BarChart,
+                            contentDescription = null,
+                            tint = semantic.tealText,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "View Transaction Insights",
+                            fontWeight = FontWeight.Bold,
+                            color = semantic.tealText,
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onViewAllHistory,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "View All History",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }
@@ -552,6 +599,8 @@ private fun StatCountBox(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -562,9 +611,10 @@ private fun RecentTransactionRow(
     transaction: SimulatedTransaction,
     onClick: () -> Unit,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     val isSuccess = transaction.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
-    val statusColor = if (isSuccess) SafeEmerald else AlertRed
-    val statusBg = if (isSuccess) SafeEmeraldBg else AlertRedBg
+    val statusColor = if (isSuccess) semantic.safeContent else semantic.alertContent
+    val statusBg = if (isSuccess) semantic.safeContainer else semantic.alertContainer
 
     Surface(
         onClick = onClick,

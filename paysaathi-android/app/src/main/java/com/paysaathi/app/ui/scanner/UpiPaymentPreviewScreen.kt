@@ -59,19 +59,10 @@ import com.paysaathi.app.domain.safety.QrSafetyResult
 import com.paysaathi.app.domain.safety.QrSafetyWarning
 import com.paysaathi.app.domain.safety.WarningSeverity
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
-import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
-import com.paysaathi.app.ui.theme.AlertRedBorder
 import com.paysaathi.app.ui.theme.CautionAmber
-import com.paysaathi.app.ui.theme.CautionAmberBg
-import com.paysaathi.app.ui.theme.CautionAmberBorder
 import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.NavyPrimaryContainer
-import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
-import com.paysaathi.app.ui.theme.SafeEmeraldBorder
 import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,6 +110,7 @@ fun UpiPaymentPreviewScreen(
         containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier,
     ) { innerPadding ->
+        val semantic = MaterialTheme.paySathiColors
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -130,14 +122,14 @@ fun UpiPaymentPreviewScreen(
             if (draftError != null) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = AlertRedBg),
-                    border = BorderStroke(1.5.dp, AlertRedBorder),
+                    colors = CardDefaults.cardColors(containerColor = semantic.alertContainer),
+                    border = BorderStroke(1.5.dp, semantic.alertBorder),
                 ) {
                     Text(
                         text = draftError,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = AlertRed,
+                        color = semantic.alertContent,
                         modifier = Modifier.padding(14.dp),
                     )
                 }
@@ -146,8 +138,8 @@ fun UpiPaymentPreviewScreen(
             // Prominent Independent Verification Warning
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = CautionAmberBg),
-                border = BorderStroke(1.5.dp, CautionAmberBorder),
+                colors = CardDefaults.cardColors(containerColor = semantic.cautionContainer),
+                border = BorderStroke(1.5.dp, semantic.cautionBorder),
             ) {
                 Row(
                     modifier = Modifier
@@ -169,13 +161,13 @@ fun UpiPaymentPreviewScreen(
                             text = "Verify Before Paying",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF78350F),
+                            color = semantic.cautionContent,
                         )
                         Text(
                             text = "Verify the recipient's UPI ID and name independently before making any payment. Scanning a QR code does not guarantee that the recipient is trustworthy.",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF78350F),
+                            color = semantic.cautionContent,
                         )
                     }
                 }
@@ -202,17 +194,18 @@ fun UpiPaymentPreviewScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = NavyPrimaryContainer,
+                                color = semantic.navyContainer,
                                 modifier = Modifier.size(44.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.AccountBalanceWallet,
                                         contentDescription = null,
-                                        tint = NavyPrimary,
+                                        tint = semantic.navyText,
                                     )
                                 }
                             }
@@ -230,15 +223,17 @@ fun UpiPaymentPreviewScreen(
                             }
                         }
 
+                        Spacer(modifier = Modifier.width(8.dp))
+
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = TealAccentContainer,
+                            color = semantic.tealContainer,
                         ) {
                             Text(
                                 text = "DEMO MODE",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = TealAccent,
+                                color = semantic.tealText,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
@@ -345,8 +340,8 @@ fun UpiPaymentPreviewScreen(
             if (safetyResult.riskLevel == QrRiskLevel.HIGH_RISK) {
                 Card(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = AlertRedBg),
-                    border = BorderStroke(1.5.dp, AlertRedBorder),
+                    colors = CardDefaults.cardColors(containerColor = semantic.alertContainer),
+                    border = BorderStroke(1.5.dp, semantic.alertBorder),
                 ) {
                     Column(
                         modifier = Modifier
@@ -358,12 +353,12 @@ fun UpiPaymentPreviewScreen(
                             text = "High-Risk Warning Acknowledgment Required",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = AlertRed,
+                            color = semantic.alertContent,
                         )
                         Text(
                             text = "Multiple strong warning signs were detected. Only continue this demo simulation after verifying the recipient independently.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF7F1D1D),
+                            color = semantic.alertContent,
                         )
 
                         Row(
@@ -383,7 +378,7 @@ fun UpiPaymentPreviewScreen(
                                 text = "I understand these warnings and want to continue with this demo payment.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF7F1D1D),
+                                color = semantic.alertContent,
                             )
                         }
 
@@ -392,7 +387,7 @@ fun UpiPaymentPreviewScreen(
                                 text = acknowledgmentError,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = AlertRed,
+                                color = semantic.alertContent,
                             )
                         }
                     }
@@ -432,12 +427,12 @@ fun UpiPaymentPreviewScreen(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 50.dp),
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.5.dp, AlertRedBorder),
+                    border = BorderStroke(1.5.dp, semantic.alertBorder),
                 ) {
                     Text(
                         text = "Cancel Demo Payment",
                         fontWeight = FontWeight.Bold,
-                        color = AlertRed,
+                        color = semantic.alertContent,
                     )
                 }
             }
@@ -452,19 +447,19 @@ fun UpiPaymentPreviewScreen(
                         .weight(1f)
                         .defaultMinSize(minHeight = 52.dp),
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.5.dp, TealAccent),
+                    border = BorderStroke(1.5.dp, semantic.tealText),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.QrCodeScanner,
                         contentDescription = null,
-                        tint = TealAccent,
+                        tint = semantic.tealText,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Scan Again",
                         fontWeight = FontWeight.Bold,
-                        color = TealAccent,
+                        color = semantic.tealText,
                     )
                 }
 
@@ -493,24 +488,25 @@ private fun QrSafetyCheckCard(
     safetyResult: QrSafetyResult,
     showPreCheckTips: Boolean = true,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     val (bgColor, borderColor, accentColor, textColor) = when (safetyResult.riskLevel) {
         QrRiskLevel.LOW_RISK_INDICATORS -> QuadColor(
-            bg = SafeEmeraldBg,
-            border = SafeEmeraldBorder,
-            accent = SafeEmerald,
-            text = SafeEmerald,
+            bg = semantic.safeContainer,
+            border = semantic.safeBorder,
+            accent = semantic.safeContent,
+            text = semantic.safeContent,
         )
         QrRiskLevel.CAUTION -> QuadColor(
-            bg = CautionAmberBg,
-            border = CautionAmberBorder,
+            bg = semantic.cautionContainer,
+            border = semantic.cautionBorder,
             accent = CautionAmber,
-            text = Color(0xFF78350F),
+            text = semantic.cautionContent,
         )
         QrRiskLevel.HIGH_RISK -> QuadColor(
-            bg = AlertRedBg,
-            border = AlertRedBorder,
-            accent = AlertRed,
-            text = Color(0xFF7F1D1D),
+            bg = semantic.alertContainer,
+            border = semantic.alertBorder,
+            accent = semantic.alertContent,
+            text = semantic.alertContent,
         )
     }
 
@@ -553,6 +549,8 @@ private fun QrSafetyCheckCard(
                     )
                 }
 
+                Spacer(modifier = Modifier.width(8.dp))
+
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = bgColor,
@@ -562,7 +560,7 @@ private fun QrSafetyCheckCard(
                         text = "Risk Score: ${safetyResult.riskScore}/100",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = accentColor,
+                        color = textColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
@@ -582,7 +580,7 @@ private fun QrSafetyCheckCard(
                         text = safetyResult.riskLevel.displayLabel,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = accentColor,
+                        color = textColor,
                     )
                     Text(
                         text = safetyResult.summaryMessage,
@@ -617,7 +615,7 @@ private fun QrSafetyCheckCard(
             if (showPreCheckTips || safetyResult.riskLevel != QrRiskLevel.LOW_RISK_INDICATORS) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = NavyPrimaryContainer.copy(alpha = 0.75f),
+                    color = semantic.navyContainer.copy(alpha = 0.75f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -628,12 +626,12 @@ private fun QrSafetyCheckCard(
                             text = "Recommended Action",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = NavyPrimary,
+                            color = semantic.navyText,
                         )
                         Text(
                             text = safetyResult.recommendedAction,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = NavyPrimary,
+                            color = semantic.navyText,
                         )
                     }
                 }
@@ -652,10 +650,11 @@ private fun QrSafetyCheckCard(
 private fun QrSafetyWarningItem(
     warning: QrSafetyWarning,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     val (badgeBg, badgeColor) = when (warning.severity) {
-        WarningSeverity.MINOR -> CautionAmberBg to CautionAmber
-        WarningSeverity.MODERATE -> CautionAmberBg to Color(0xFF92400E)
-        WarningSeverity.SERIOUS -> AlertRedBg to AlertRed
+        WarningSeverity.MINOR -> semantic.cautionContainer to semantic.cautionContent
+        WarningSeverity.MODERATE -> semantic.cautionContainer to semantic.cautionContent
+        WarningSeverity.SERIOUS -> semantic.alertContainer to semantic.alertContent
     }
 
     Surface(

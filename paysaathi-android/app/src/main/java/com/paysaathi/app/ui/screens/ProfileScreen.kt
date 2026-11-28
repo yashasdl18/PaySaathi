@@ -54,12 +54,8 @@ import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.validation.AuthValidator
 import com.paysaathi.app.ui.theme.AlertRed
-import com.paysaathi.app.ui.theme.AlertRedBg
 import com.paysaathi.app.ui.theme.NavyPrimary
-import com.paysaathi.app.ui.theme.SafeEmerald
-import com.paysaathi.app.ui.theme.SafeEmeraldBg
-import com.paysaathi.app.ui.theme.TealAccent
-import com.paysaathi.app.ui.theme.TealAccentContainer
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @Composable
 fun ProfileScreen(
@@ -74,6 +70,7 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     onOpenAbout: (() -> Unit)? = null,
 ) {
+    val semantic = MaterialTheme.paySathiColors
     var showEditDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -96,12 +93,12 @@ fun ProfileScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = SafeEmeraldBg,
+                    color = semantic.safeContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = profileStatusMessage,
-                        color = SafeEmerald,
+                        color = semantic.safeContent,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(14.dp),
                     )
@@ -113,12 +110,12 @@ fun ProfileScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = AlertRedBg,
+                    color = semantic.alertContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = profileError,
-                        color = AlertRed,
+                        color = semantic.alertContent,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(14.dp),
                     )
@@ -186,12 +183,12 @@ fun ProfileScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = TealAccentContainer,
+                            color = semantic.tealContainer,
                         ) {
                             Text(
                                 text = if (user.isDemoAccount) "Local Demo Account" else "DEMO MODE — No Real Money",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = TealAccent,
+                                color = semantic.tealText,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
