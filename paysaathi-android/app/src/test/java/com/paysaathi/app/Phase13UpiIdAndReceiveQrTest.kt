@@ -415,7 +415,10 @@ class Phase13UpiIdAndReceiveQrTest {
 
         // Error bounds
         assertTrue(QrCodeGenerator.generate("") is QrCodeGenerationResult.Error)
-        assertTrue(QrCodeGenerator.generate("A".repeat(500)) is QrCodeGenerationResult.Error)
+        assertTrue(
+            QrCodeGenerator.generate("A".repeat(QrCodeGenerator.MAX_SUPPORTED_UTF8_BYTES + 1))
+                is QrCodeGenerationResult.Error
+        )
     }
 
     private fun assertFinderPatternsPresent(matrix: QrCodeMatrix) {

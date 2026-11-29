@@ -4,10 +4,21 @@
 *.ap_
 *.dex
 .gradle/
+**/.gradle/
+.kotlin/
 build/
 app/build/
+**/build/
+app/release/
 captures/
 .cxx/
+
+# Preserve Gradle Wrapper files if added to the repository
+!gradlew
+!gradlew.bat
+!gradle/wrapper/
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
 
 # Local SDK & Signing secrets (never commit)
 local.properties
@@ -16,8 +27,13 @@ keystore.properties
 *.keystore
 *.p12
 
-# IDE & OS files
+# IDE, OS & Temporary files
 *.iml
 .idea/
+*.tmp
+*.bak
+*.swp
+*~
 .DS_Store
 Thumbs.db
+

@@ -34,11 +34,11 @@
    - Strict `ManualUpiPaymentValidator` checks trim whitespace, reject empty/malformed handles, block arbitrary URI schemes (`http://`, `https://`, `upi://`, `intent:`), reject unsafe query/HTML/control characters, and enforce INR amount limits (`PaymentAmountValidator`).
    - Reuses the full Phase 11/12 Real UPI pipeline (`QrSafetyAnalyzer`, `DraftSafetySignature` high-risk acknowledgment, `RealPaymentIntentBuilder`, `RealPaymentViewModel`, `RealPaymentRepository`, `UpiIntentLauncher`, `RealUpiPreviewScreen`, `RealUpiResultScreen`, duplicate guards, and interruption recovery) while keeping Demo ledgers isolated.
    - Clearly warns: *"Recipient details are provided by the user and have not been independently verified."*
-6. **My UPI Details & Offline Receive Money QR**
-   - **"My UPI Details"** section in **Profile** lets users locally save, edit, and remove their personal UPI ID and display name in Jetpack DataStore (no bank verification claimed; no Room schema changes).
-   - **Receive Money** screen encodes a standard `upi://pay?...` payload (`PersonalUpiQrBuilder`, RFC-3986 `%20` encoding) using a pure-Kotlin offline ISO/IEC 18004 QR generator (`QrCodeGenerator` — zero external QR libraries or network permissions).
+6. **My UPI Details & Offline Receive Money QR (ISO/IEC 18004 Versions 1–22)**
+   - **"My UPI Details"** section in **Profile** lets users locally save, edit, and remove their personal UPI ID and display name in Jetpack DataStore (no bank verification claimed; zero Room schema changes).
+   - **Receive Money** screen encodes a standard `upi://pay?...` payload (`PersonalUpiQrBuilder`, strict RFC-3986 `%20` space encoding) using a pure-Kotlin offline ISO/IEC 18004 QR generator (`QrCodeGenerator` — Byte mode UTF-8, Error Correction Level M, Versions 1–22 supporting up to 779 UTF-8 bytes, all 8 ISO mask patterns & penalty scoring, pixel-snapped Canvas rendering, and a mandatory 4-module quiet zone).
    - Generates an open-amount QR by default with optional validated requested INR amount (explicitly marked as a fixed requested amount with payer verification notice) and optional note.
-   - Supports **Share QR** (PNG via `FileProvider`), **Save QR** (Storage Access Framework `CreateDocument` — zero storage permissions), **Copy UPI ID**, **Regenerate QR**, and clear disclaimers that PaySathi does not independently verify incoming payments.
+   - Supports **Share QR** (PNG via `FileProvider` with deterministic bitmap cleanup), **Save QR** (Storage Access Framework `CreateDocument` — zero storage permissions), **Copy UPI ID**, **Regenerate QR**, and clear disclaimers that PaySathi does not independently verify incoming payments.
 7. **Transaction History, Details & Insights Analytics**
    - Separate tabs for **Demo Ledger** and **Real UPI Attempts**.
    - Search across recipient, UPI ID, note, ID, `paySathiRef`, and `externalTxnRef`, filter by Real UPI status (`Interrupted`, `Pending / Unknown`, `Returned`, `Success (Unverified)`, `Failed (Unverified)`, etc.), sort (`Newest`, `Oldest`, `Amount High–Low`, `Amount Low–High`), and filter Demo records by status, risk level, date, and amount.
@@ -54,11 +54,12 @@
 
 ## Architecture & Tech Stack
 
-- **Language & UI:** Kotlin, Jetpack Compose, Material 3 (`PaySaathiTheme` with custom semantic light/dark palettes and dynamic typography scaling)
+- **Language & UI:** Kotlin, Jetpack Compose, Material 3 (`PaySaathiTheme` with custom semantic light/dark palettes, `rememberSaveable` configuration-change preservation, and dynamic typography scaling)
 - **Architecture:** MVVM + Repository pattern + pure-Kotlin domain engines
 - **Local Persistence:** Room (`PaySathiDatabase` v6 with explicit `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5`, `MIGRATION_5_6` — non-destructive) & Jetpack DataStore Preferences
 - **Security:** `AndroidKeystore` (`AES/GCM/NoPadding`) + salted `PBKDF2WithHmacSHA256`
-- **Camera & QR:** AndroidX CameraX + Google ML Kit Barcode Scanning (on-device bundled model)
+- **Camera & QR Scanning:** AndroidX CameraX + Google ML Kit Barcode Scanning (on-device bundled model)
+- **Offline QR Generation:** Pure-Kotlin `QrCodeGenerator` (ISO/IEC 18004, EC Level M, Versions 1–22, 4-module quiet zone). Release APKs include zero third-party QR encoder libraries; `com.google.zxing:core:3.5.3` (Apache-2.0) is included strictly in `testImplementation` and `androidTestImplementation` for independent decoder verification.
 - **Min / Target SDK:** `minSdk 26` · `targetSdk 35` · `compileSdk 35` · JVM 17
 
 ### Project Layout (`app/src/main/java/com/paysaathi/app/`)
@@ -67,14 +68,14 @@
 - `data/upi/` — `AndroidUpiUriHelper` (`Uri.Builder`), `UpiIntentLauncher` / `AndroidUpiIntentLauncher` (UPI payment handoff + safe home-launcher discovery for manual history checks)
 - `data/security/` — `PasswordHasher`, `SessionCryptoManager`
 - `data/export/` & `data/notifications/` — `AndroidExportHelper` (CSV/PDF/Text + PNG Receive QR cache/SAF export), `SystemNotificationHelper`
-- `domain/` — `UpiQrParser`, `ManualUpiPaymentValidator`, `PersonalUpiQrBuilder`, `QrCodeGenerator` (pure-Kotlin offline QR encoder), `QrSafetyAnalyzer`, `PaymentAmountValidator`, `RealPaymentIntentBuilder`, `RealUpiResponseParser` (defensive case-insensitive/percent-decoded/conflict-aware parser stripping sensitive keys), `TransactionInsightsCalculator`, `TransactionCsvExporter`, `InsightsReportExporter`, `AuthValidator`, pure models
+- `domain/` — `UpiQrParser`, `ManualUpiPaymentValidator`, `PersonalUpiQrBuilder`, `QrCodeGenerator` (pure-Kotlin offline ISO/IEC 18004 QR encoder), `QrSafetyAnalyzer`, `PaymentAmountValidator`, `RealPaymentIntentBuilder`, `RealUpiResponseParser` (defensive case-insensitive/percent-decoded/conflict-aware parser stripping sensitive keys), `TransactionInsightsCalculator`, `TransactionCsvExporter`, `InsightsReportExporter`, `AuthValidator`, pure models
 - `ui/` — Navigation (`PaySathiNavHost`, `MainHomeShell`), ViewModels (including `RealPaymentViewModel` with startup recovery & duplicate-launch locks, `SettingsViewModel`), Dashboard, QR Scanner, `PayByUpiIdScreen`, `ReceiveMoneyScreen`, Demo & Real UPI Payment Flows, `RealPaymentGuidanceScreen`, History/Details, Insights, Notifications, Security Center, Profile (`My UPI Details`), Settings, About, Theme
 
 ---
 
-## Real UPI Intent Initiation, Reliability, Permissions & Testing Limitations
+## Real UPI Intent Initiation, QR Reliability, Permissions & Limitations
 
-- **Zero Network Permission:** PaySathi declares no `INTERNET` permission, runs no backend server, and never connects to bank or NPCI APIs.
+- **Zero Network Permission:** PaySathi declares no `INTERNET` permission, runs no backend server, and never connects to bank or NPCI APIs. Every QR scan check, safety analysis rule, demo ledger, and Receive QR generation works 100% offline.
 - **Compatible UPI App Requirement:** Initiating a real payment requires at least one compatible UPI app (such as PhonePe, Google Pay, BHIM, or Paytm) installed on the user's Android device. PaySathi declares only a minimal `<queries>` entry for `upi://` `ACTION_VIEW` intents in `AndroidManifest.xml` (never `QUERY_ALL_PACKAGES` and never hardcoded package names). If no compatible app is installed, PaySathi shows a safe error message without crashing.
 - **Response-Parsing & Verification Limitations:** Android UPI Intent `ActivityResult` extras vary across UPI apps—some return `Status`, `txnId`, or URL-encoded `response` strings, while others return `RESULT_CANCELED` or omit extras even when a transaction was submitted. Because PaySathi has no bank/NPCI/PSP verification API, all returned statuses remain **unverified**, conflicting/ambiguous payloads map to `PENDING_UNVERIFIED`, and interrupted handoffs recover to `UNKNOWN_AFTER_INTERRUPTION`.
 - **Duplicate Payment Precautions:** PaySathi disables **Continue to UPI App** once an active request is launched, deduplicates activity callbacks, and warns users to inspect their UPI app or bank passbook using `paySathiRef` before retrying any pending, returned, or interrupted attempt.
@@ -82,7 +83,9 @@
   - **Self-Entered Details:** PaySathi has no bank/NPCI/PSP lookup API, so neither manually entered recipient UPI IDs nor the user's saved **"My UPI Details"** ID are verified for bank ownership or spelling. Users are responsible for confirming UPI IDs and names before paying or sharing a Receive QR.
   - **No Incoming Payment Tracking:** When another person scans your PaySathi Receive Money QR from PhonePe, Google Pay, BHIM, Paytm, or another UPI app, the transfer completes exclusively between the payer's UPI app and your bank. PaySathi cannot detect, track, or mark incoming payments as received—always check your own UPI app or bank statement to confirm receipt.
   - **Safety Precautions:** Never share a UPI PIN, OTP, or password to "receive" money (UPI PIN is only required when *sending* money), double-check fixed/requested amount QRs before confirming, and inspect the target UPI ID carefully when paying manually.
-- **Testing Limitation:** Android emulators without a real UPI app installed cannot complete external real-money authorization, and UPI app process-death/cancellation behavior differs by vendor. Real UPI handoff, interruption behavior, and cross-app Receive QR scanning should be tested manually on physical devices, while UPI ID validation, personal UPI persistence, `PersonalUpiQrBuilder`, `QrCodeGenerator`, defensive response parsing, interruption recovery, `MIGRATION_5_6`, duplicate guards, and UI states are covered via JVM unit tests and Android instrumentation tests.
+- **QR Interoperability & Automated Verification:**
+  - Phase 14 includes automated unit (`Phase14QrInteroperabilityTest`) and Android bitmap (`PaySathiPhase14UiAndBitmapTest`) tests that encode QR payloads with PaySathi's `QrCodeGenerator` across Versions 1–22 (including simple, amount-free, fixed-amount, note-containing, `%20` space-encoded, special characters, UTF-8 multibyte text, and 4-module quiet-zone PNG bitmaps) and independently decode them with `com.google.zxing.qrcode.QRCodeReader` before round-tripping through `UpiQrParser`.
+- **Testing Limitation:** Android emulators without a real UPI app installed cannot complete external real-money authorization, and UPI app process-death/cancellation behavior differs by vendor. Real UPI handoff, interruption behavior, and cross-app Receive QR scanning should be tested manually on physical devices.
 - **Minimal Permissions:**
   - `CAMERA` — Required only when opening the QR Scanner.
   - `POST_NOTIFICATIONS` — Optional on Android 13+ when enabling device notification-bar alerts in Settings.
@@ -95,7 +98,7 @@
 
 ### Prerequisites
 - Android Studio Ladybug / Meerkat (or newer) with **Android SDK Platform 35** and **JDK 17** installed.
-- Gradle Wrapper / Android Gradle Plugin `8.7.2` (internet access required on first Gradle sync to resolve dependencies).
+- Gradle `8.9+` / Android Gradle Plugin `8.7.2` (internet access required on first Gradle sync to resolve dependencies).
 
 ### Opening & Building in Android Studio
 1. Open the `paysaathi-android/` directory in Android Studio.
@@ -128,17 +131,20 @@ To sign a release APK/AAB locally without committing secrets:
 
 ---
 
-## Screenshots
+## Key User Flows
 
-No image binaries are bundled in the repository. Key user flows can be inspected directly on an emulator or device:
+Key flows available on an emulator or physical device:
 - Welcome, Registration, and Local Demo Login
-- Home Dashboard, Quick Safety Actions, and Bottom Navigation (`Home`, `Security`, `History`, `Profile`)
+- Home Dashboard, Quick Safety Actions, Interrupted Real UPI Recovery Banner, and Bottom Navigation (`Home`, `Security`, `History`, `Profile`)
 - Live CameraX QR Scanner, UPI Payment Preview with Offline QR Risk Breakdown, and High-Risk Acknowledgment Guard
-- Simulated Payment Confirmation, Processing, Receipt Result, and Transaction History / Details
-- Offline Transaction Insights Charts, CSV/PDF/Text Export, Notification Inbox, and Theme / Text-Scale Settings
+- Simulated Demo Flow (`Preview → Confirmation → Processing → Receipt → History`) and Real UPI App Intent Flow (`Preview → Real UPI Review → External UPI App → Result & Safe Verification Guide`)
+- Pay by UPI ID (`Manual Entry → Live Safety Check → Real UPI Review → External UPI App`)
+- My UPI Details in Profile & Offline Receive Money QR (`Open/Fixed Amount → 4-Module Quiet Zone QR → Share PNG / Save PNG / Copy / Regenerate`)
+- Offline Transaction Insights Charts, CSV/PDF/Text Export, Notification Inbox, Security Center, and Theme / Text-Scale Settings
 
 ---
 
 ## Educational Purpose & Disclaimer
 
 PaySathi is an individual educational Android application. Simulated demo transactions run locally with no real money transfer, while the optional **Pay Using UPI App** action delegates real UPI payment authorization via standard Android Intent to an installed external UPI application. PaySathi does not connect to banks or payment gateways and cannot verify bank settlement.
+

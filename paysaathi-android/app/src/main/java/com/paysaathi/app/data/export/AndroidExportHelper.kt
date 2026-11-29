@@ -186,9 +186,12 @@ object AndroidExportHelper {
     fun renderQrMatrixToBitmap(
         matrix: QrCodeMatrix,
         imageSizePx: Int = 900,
-        quietZoneModules: Int = 4,
+        quietZoneModules: Int = com.paysaathi.app.domain.qr.QrCodeGenerator.DEFAULT_QUIET_ZONE_MODULES,
     ): Bitmap {
-        val totalModules = matrix.size + quietZoneModules * 2
+        val safeQuiet = quietZoneModules.coerceAtLeast(
+            com.paysaathi.app.domain.qr.QrCodeGenerator.DEFAULT_QUIET_ZONE_MODULES
+        )
+        val totalModules = matrix.size + safeQuiet * 2
         val modulePx = (imageSizePx / totalModules).coerceAtLeast(4)
         val actualSize = totalModules * modulePx
         val bitmap = Bitmap.createBitmap(actualSize, actualSize, Bitmap.Config.ARGB_8888)
@@ -204,8 +207,8 @@ object AndroidExportHelper {
         for (y in 0 until matrix.size) {
             for (x in 0 until matrix.size) {
                 if (matrix[x, y]) {
-                    val left = ((x + quietZoneModules) * modulePx).toFloat()
-                    val top = ((y + quietZoneModules) * modulePx).toFloat()
+                    val left = ((x + safeQuiet) * modulePx).toFloat()
+                    val top = ((y + safeQuiet) * modulePx).toFloat()
                     canvas.drawRect(
                         left,
                         top,

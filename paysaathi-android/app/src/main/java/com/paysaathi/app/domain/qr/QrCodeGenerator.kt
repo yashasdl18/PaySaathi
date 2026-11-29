@@ -11,6 +11,38 @@ data class QrCodeMatrix(
         return modules[y * size + x]
     }
 
+    fun toGrayscaleLuminance(
+        quietZoneModules: Int = QrCodeGenerator.DEFAULT_QUIET_ZONE_MODULES,
+        moduleSizePx: Int = 6,
+    ): RenderedQrImage {
+        val safeQuiet = quietZoneModules.coerceAtLeast(QrCodeGenerator.DEFAULT_QUIET_ZONE_MODULES)
+        val safeModulePx = moduleSizePx.coerceAtLeast(1)
+        val totalModules = size + safeQuiet * 2
+        val dimensionPx = totalModules * safeModulePx
+        val pixels = ByteArray(dimensionPx * dimensionPx) { 0xFF.toByte() }
+        for (y in 0 until size) {
+            for (x in 0 until size) {
+                if (this[x, y]) {
+                    val startX = (x + safeQuiet) * safeModulePx
+                    val startY = (y + safeQuiet) * safeModulePx
+                    for (dy in 0 until safeModulePx) {
+                        val rowOffset = (startY + dy) * dimensionPx + startX
+                        for (dx in 0 until safeModulePx) {
+                            pixels[rowOffset + dx] = 0x00.toByte()
+                        }
+                    }
+                }
+            }
+        }
+        return RenderedQrImage(
+            width = dimensionPx,
+            height = dimensionPx,
+            quietZoneModules = safeQuiet,
+            moduleSizePx = safeModulePx,
+            grayscalePixels = pixels,
+        )
+    }
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is QrCodeMatrix) return false
@@ -18,6 +50,33 @@ data class QrCodeMatrix(
     }
 
     override fun hashCode(): Int = 31 * size + modules.contentHashCode()
+}
+
+data class RenderedQrImage(
+    val width: Int,
+    val height: Int,
+    val quietZoneModules: Int,
+    val moduleSizePx: Int,
+    val grayscalePixels: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is RenderedQrImage) return false
+        return width == other.width &&
+            height == other.height &&
+            quietZoneModules == other.quietZoneModules &&
+            moduleSizePx == other.moduleSizePx &&
+            grayscalePixels.contentEquals(other.grayscalePixels)
+    }
+
+    override fun hashCode(): Int {
+        var result = width
+        result = 31 * result + height
+        result = 31 * result + quietZoneModules
+        result = 31 * result + moduleSizePx
+        result = 31 * result + grayscalePixels.contentHashCode()
+        return result
+    }
 }
 
 sealed interface QrCodeGenerationResult {
@@ -31,12 +90,14 @@ sealed interface QrCodeGenerationResult {
 
 /**
  * Pure-Kotlin, completely offline ISO/IEC 18004 QR Code generator (Byte mode UTF-8,
- * Error Correction Level M, Versions 1..15 supporting up to 412 UTF-8 bytes).
+ * Error Correction Level M, Versions 1..22 supporting up to 779 UTF-8 bytes).
  *
  * Requires zero network access or external libraries.
  */
 object QrCodeGenerator {
 
+    const val DEFAULT_QUIET_ZONE_MODULES = 4
+    const val MAX_SUPPORTED_UTF8_BYTES = 779
     private const val MODE_BYTE = 0b0100
     private const val EC_LEVEL_M_FORMAT_BITS = 0b00
 
@@ -55,7 +116,7 @@ object QrCodeGenerator {
             get() = group1Blocks * group1DataCodewords + group2Blocks * group2DataCodewords
     }
 
-    // Exact ISO/IEC 18004 EC Level M specifications for Versions 1..15
+    // Exact ISO/IEC 18004 EC Level M specifications for Versions 1..22
     private val VERSION_SPECS = listOf(
         VersionEcSpec(1, 26, 10, 1, 16, 0, 0, 0, intArrayOf()),
         VersionEcSpec(2, 44, 16, 1, 28, 0, 0, 7, intArrayOf(6, 18)),
@@ -72,6 +133,13 @@ object QrCodeGenerator {
         VersionEcSpec(13, 532, 22, 8, 37, 1, 38, 0, intArrayOf(6, 34, 62)),
         VersionEcSpec(14, 581, 24, 4, 40, 5, 41, 3, intArrayOf(6, 26, 46, 66)),
         VersionEcSpec(15, 655, 24, 5, 41, 5, 42, 3, intArrayOf(6, 26, 48, 70)),
+        VersionEcSpec(16, 733, 28, 7, 45, 3, 46, 3, intArrayOf(6, 26, 50, 74)),
+        VersionEcSpec(17, 815, 28, 10, 46, 1, 47, 3, intArrayOf(6, 30, 54, 78)),
+        VersionEcSpec(18, 901, 26, 9, 43, 4, 44, 3, intArrayOf(6, 30, 56, 82)),
+        VersionEcSpec(19, 991, 26, 3, 44, 11, 45, 3, intArrayOf(6, 30, 58, 86)),
+        VersionEcSpec(20, 1085, 26, 3, 41, 13, 42, 3, intArrayOf(6, 34, 62, 90)),
+        VersionEcSpec(21, 1156, 26, 17, 42, 0, 0, 4, intArrayOf(6, 28, 50, 72, 94)),
+        VersionEcSpec(22, 1258, 28, 17, 46, 0, 0, 4, intArrayOf(6, 26, 50, 74, 98)),
     )
 
     fun generate(content: String): QrCodeGenerationResult {

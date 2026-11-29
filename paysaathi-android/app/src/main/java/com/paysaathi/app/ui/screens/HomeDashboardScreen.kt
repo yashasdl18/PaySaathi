@@ -288,7 +288,7 @@ fun HomeDashboardScreen(
         item {
             SectionHeader(
                 title = "Quick Actions",
-                subtitle = "Scan a UPI QR to preview details or explore safety tools",
+                subtitle = "Scan a QR, pay by UPI ID, share your Receive QR, or explore safety tools",
             )
             Spacer(modifier = Modifier.height(10.dp))
 

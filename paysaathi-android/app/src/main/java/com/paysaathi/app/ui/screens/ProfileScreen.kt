@@ -41,10 +41,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.BuildConfig
 import com.paysaathi.app.domain.model.AppSettings
@@ -652,8 +656,8 @@ private fun EditProfileDialog(
     onSave: (String, String, (String?) -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var email by remember { mutableStateOf(initialEmail) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -736,8 +740,8 @@ private fun MyUpiDetailsDialog(
     onSave: (upiId: String, displayName: String, onComplete: (String?) -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var upiId by remember { mutableStateOf(initialUpiId) }
-    var displayName by remember { mutableStateOf(initialDisplayName) }
+    var upiId by rememberSaveable { mutableStateOf(initialUpiId) }
+    var displayName by rememberSaveable { mutableStateOf(initialDisplayName) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -760,7 +764,12 @@ private fun MyUpiDetailsDialog(
                     },
                     label = { Text("Your UPI ID *") },
                     placeholder = { Text("yourname@okaxis") },
+                    supportingText = { Text("Example: name@okaxis or mobile@ybl") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next,
+                    ),
                     modifier = Modifier.testTag("profile_upi_id_input"),
                 )
                 OutlinedTextField(
@@ -772,6 +781,10 @@ private fun MyUpiDetailsDialog(
                     label = { Text("Display Name (Optional)") },
                     placeholder = { Text("Name shown to payers") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Done,
+                    ),
                     modifier = Modifier.testTag("profile_upi_name_input"),
                 )
                 Text(

@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,8 +105,8 @@ fun ReceiveMoneyScreen(
     val clipboardManager = LocalClipboardManager.current
     val semantic = MaterialTheme.paySathiColors
 
-    var requestedAmountInput by remember { mutableStateOf("") }
-    var noteInput by remember { mutableStateOf("") }
+    var requestedAmountInput by rememberSaveable { mutableStateOf("") }
+    var noteInput by rememberSaveable { mutableStateOf("") }
     var regenerateSeed by remember { mutableIntStateOf(0) }
     var actionStatusMessage by remember { mutableStateOf<String?>(null) }
     var actionIsError by remember { mutableStateOf(false) }
@@ -147,8 +148,11 @@ fun ReceiveMoneyScreen(
             return@rememberLauncherForActivityResult
         }
         val bitmap = AndroidExportHelper.renderQrMatrixToBitmap(matrix)
-        val saved = AndroidExportHelper.writeBitmapPngToUri(context, targetUri, bitmap)
-        bitmap.recycle()
+        val saved = try {
+            AndroidExportHelper.writeBitmapPngToUri(context, targetUri, bitmap)
+        } finally {
+            bitmap.recycle()
+        }
         if (saved) {
             actionIsError = false
             actionStatusMessage = "QR code image saved cleanly."
@@ -236,6 +240,7 @@ fun ReceiveMoneyScreen(
                 val validBuild = qrBuildResult as? PersonalUpiQrBuildResult.Valid
                 val invalidBuild = qrBuildResult as? PersonalUpiQrBuildResult.Invalid
                 val validMatrix = (qrMatrixResult as? QrCodeGenerationResult.Success)?.matrix
+                val qrMatrixError = (qrMatrixResult as? QrCodeGenerationResult.Error)?.message
 
                 // Profile & QR Card
                 Card(
@@ -315,11 +320,11 @@ fun ReceiveMoneyScreen(
                                     contentDescriptionText = "Personal UPI QR code for ${appSettings.personalUpiId}",
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(14.dp)
+                                        .padding(8.dp)
                                         .testTag("receive_qr_canvas"),
                                 )
                             }
-                        } else if (invalidBuild != null) {
+                        } else if (invalidBuild != null || qrMatrixError != null) {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = semantic.alertContainer,
@@ -327,7 +332,7 @@ fun ReceiveMoneyScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    text = invalidBuild.summaryMessage,
+                                    text = invalidBuild?.summaryMessage ?: qrMatrixError.orEmpty(),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = semantic.alertContent,
@@ -540,14 +545,17 @@ fun ReceiveMoneyScreen(
                         onClick = {
                             if (validBuild != null && validMatrix != null) {
                                 val bitmap = AndroidExportHelper.renderQrMatrixToBitmap(validMatrix)
-                                val file = AndroidExportHelper.writeQrPngToCache(
-                                    context = context,
-                                    filename = AndroidExportHelper.buildSuggestedReceiveQrFilename(
-                                        validBuild.payeeUpiId
-                                    ),
-                                    bitmap = bitmap,
-                                )
-                                bitmap.recycle()
+                                val file = try {
+                                    AndroidExportHelper.writeQrPngToCache(
+                                        context = context,
+                                        filename = AndroidExportHelper.buildSuggestedReceiveQrFilename(
+                                            validBuild.payeeUpiId
+                                        ),
+                                        bitmap = bitmap,
+                                    )
+                                } finally {
+                                    bitmap.recycle()
+                                }
                                 val shared = AndroidExportHelper.shareFile(
                                     context = context,
                                     file = file,
@@ -673,23 +681,27 @@ private fun QrCodeCanvas(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawRect(color = Color.White)
-            val quietModules = 2
+            val quietModules = QrCodeGenerator.DEFAULT_QUIET_ZONE_MODULES
             val totalModules = matrix.size + quietModules * 2
-            val moduleSize = minOf(size.width, size.height) / totalModules.toFloat()
-            val totalDrawSize = moduleSize * totalModules
-            val offsetX = (size.width - totalDrawSize) / 2f
-            val offsetY = (size.height - totalDrawSize) / 2f
+            val canvasSide = minOf(size.width, size.height)
+            val moduleSize = canvasSide / totalModules.toFloat()
+            val offsetX = (size.width - canvasSide) / 2f
+            val offsetY = (size.height - canvasSide) / 2f
 
             for (y in 0 until matrix.size) {
+                val top = kotlin.math.round((offsetY + (y + quietModules) * moduleSize).toDouble()).toFloat()
+                val bottom = kotlin.math.round((offsetY + (y + 1 + quietModules) * moduleSize).toDouble()).toFloat()
                 for (x in 0 until matrix.size) {
                     if (matrix[x, y]) {
+                        val left = kotlin.math.round((offsetX + (x + quietModules) * moduleSize).toDouble()).toFloat()
+                        val right = kotlin.math.round((offsetX + (x + 1 + quietModules) * moduleSize).toDouble()).toFloat()
                         drawRect(
                             color = Color.Black,
-                            topLeft = Offset(
-                                x = offsetX + (x + quietModules) * moduleSize,
-                                y = offsetY + (y + quietModules) * moduleSize,
+                            topLeft = Offset(x = left, y = top),
+                            size = Size(
+                                width = (right - left).coerceAtLeast(1f),
+                                height = (bottom - top).coerceAtLeast(1f),
                             ),
-                            size = Size(moduleSize + 0.5f, moduleSize + 0.5f),
                         )
                     }
                 }

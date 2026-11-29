@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,10 +90,10 @@ fun PayByUpiIdScreen(
 
     val semantic = MaterialTheme.paySathiColors
 
-    var upiIdInput by remember { mutableStateOf("") }
-    var recipientNameInput by remember { mutableStateOf("") }
-    var amountInput by remember { mutableStateOf("") }
-    var noteInput by remember { mutableStateOf("") }
+    var upiIdInput by rememberSaveable { mutableStateOf("") }
+    var recipientNameInput by rememberSaveable { mutableStateOf("") }
+    var amountInput by rememberSaveable { mutableStateOf("") }
+    var noteInput by rememberSaveable { mutableStateOf("") }
 
     var upiIdError by remember { mutableStateOf<String?>(null) }
     var recipientNameError by remember { mutableStateOf<String?>(null) }
@@ -100,8 +101,11 @@ fun PayByUpiIdScreen(
     var noteError by remember { mutableStateOf<String?>(null) }
     var acknowledgmentError by remember { mutableStateOf<String?>(null) }
 
-    var highRiskAcknowledged by remember { mutableStateOf(false) }
-    var acknowledgedSignature by remember { mutableStateOf<DraftSafetySignature?>(null) }
+    var highRiskAcknowledged by rememberSaveable { mutableStateOf(false) }
+    var acknowledgedSignatureKey by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun DraftSafetySignature.toKey(): String =
+        "$payeeUpiId|${payeeName.orEmpty()}|${transactionNote.orEmpty()}|$currency|$amountPaise|$riskLevel|$riskScore"
 
     // Live analysis whenever manual UPI ID & amount look valid
     val liveDetailsResult = remember(upiIdInput, recipientNameInput, noteInput) {
@@ -142,7 +146,7 @@ fun PayByUpiIdScreen(
 
     fun resetHighRiskAck() {
         highRiskAcknowledged = false
-        acknowledgedSignature = null
+        acknowledgedSignatureKey = null
         acknowledgmentError = null
     }
 
@@ -179,7 +183,7 @@ fun PayByUpiIdScreen(
 
                 if (
                     safety.riskLevel == QrRiskLevel.HIGH_RISK &&
-                    (!highRiskAcknowledged || acknowledgedSignature != expectedSig)
+                    (!highRiskAcknowledged || acknowledgedSignatureKey != expectedSig.toKey())
                 ) {
                     resetHighRiskAck()
                     acknowledgmentError =
@@ -510,7 +514,7 @@ fun PayByUpiIdScreen(
                                     .clickable {
                                         val next = !highRiskAcknowledged
                                         highRiskAcknowledged = next
-                                        acknowledgedSignature = if (next) expectedSig else null
+                                        acknowledgedSignatureKey = if (next) expectedSig.toKey() else null
                                         acknowledgmentError = null
                                     }
                                     .padding(vertical = 4.dp),
@@ -520,7 +524,7 @@ fun PayByUpiIdScreen(
                                     checked = highRiskAcknowledged,
                                     onCheckedChange = { checked ->
                                         highRiskAcknowledged = checked
-                                        acknowledgedSignature = if (checked) expectedSig else null
+                                        acknowledgedSignatureKey = if (checked) expectedSig.toKey() else null
                                         acknowledgmentError = null
                                     },
                                     modifier = Modifier.testTag("manual_high_risk_checkbox"),
@@ -564,7 +568,7 @@ fun PayByUpiIdScreen(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = "PaySathi never asks for your UPI PIN, OTP, or bank password. Authorization happens only in your chosen external UPI app.",
+                        text = "How it works: 1) Enter details & check offline warnings -> 2) Review payment summary -> 3) Authorize with your UPI PIN only inside your chosen UPI app (real bank debit occurs there). PaySathi never asks for your UPI PIN, OTP, or bank password.",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = semantic.navyText,
