@@ -23,6 +23,7 @@ captures/
 # Local SDK & Signing secrets (never commit)
 local.properties
 keystore.properties
+signing.properties
 *.jks
 *.keystore
 *.p12
@@ -33,6 +34,8 @@ keystore.properties
 *.tmp
 *.bak
 *.swp
+*.hprof
+*.log
 *~
 .DS_Store
 Thumbs.db

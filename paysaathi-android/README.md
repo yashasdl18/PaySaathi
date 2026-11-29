@@ -94,31 +94,37 @@
 
 ---
 
-## Setup & Build Instructions
+## Setup, Building & Installing the APK
 
 ### Prerequisites
-- Android Studio Ladybug / Meerkat (or newer) with **Android SDK Platform 35** and **JDK 17** installed.
-- Gradle `8.9+` / Android Gradle Plugin `8.7.2` (internet access required on first Gradle sync to resolve dependencies).
+- **Android Studio** Ladybug / Meerkat (or newer) with **Android SDK Platform 35** (`compileSdk 35`, `targetSdk 35`, `minSdk 26`) and **JDK 17**.
+- **Gradle `8.9+`** / Android Gradle Plugin `8.7.2` (internet access required on first Gradle sync to download dependencies).
 
-### Opening & Building in Android Studio
+### Building in Android Studio
 1. Open the `paysaathi-android/` directory in Android Studio.
-2. Let Gradle sync project dependencies.
-3. Run on an Android emulator or physical device (API 26+) via **Run → Run 'app'**.
+2. Allow Gradle to finish syncing project dependencies.
+3. To install directly over USB/Wi-Fi debugging, select your physical device (`API 26+`) and click **Run → Run 'app'**.
+4. To generate a standalone **Debug APK** for manual phone installation, click **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+   - Output file: `paysaathi-android/app/build/outputs/apk/debug/app-debug.apk`
 
-### Command-Line Verification (in an environment with JDK 17 + Android SDK + Gradle)
+### Command-Line Verification & APK Generation (JDK 17 + Android SDK + Gradle)
 ```bash
 cd paysaathi-android
-gradle testDebugUnitTest
-gradle assembleDebug
-gradle assembleRelease
-# Connected device / emulator required for instrumentation tests:
+gradle testDebugUnitTest      # Run all JVM unit tests (includes Phase 14 ZXing QR round-trip verification)
+gradle assembleDebug          # Outputs app/build/outputs/apk/debug/app-debug.apk
+gradle assembleRelease        # Builds release APK with R8 minification + resource shrinking
+# Connected device or emulator required for instrumentation tests:
 gradle connectedDebugAndroidTest
 ```
+*(If your cloned repository includes the Gradle wrapper, you may substitute `./gradlew` for `gradle`.)*
+
+### Automated GitHub Actions CI
+A minimal workflow at `.github/workflows/android-ci.yml` automatically runs `testDebugUnitTest` and `assembleDebug` on pushes/pull requests touching `paysaathi-android/` and uploads `app-debug.apk` as a workflow artifact (`paysaathi-debug-apk`).
 
 ### Release Signing Setup
-Release builds enable R8 minification (`isMinifyEnabled = true`) and resource shrinking (`isShrinkResources = true`) using `app/proguard-rules.pro`.
+Release builds enable R8 code minification (`isMinifyEnabled = true`) and resource shrinking (`isShrinkResources = true`) using `app/proguard-rules.pro`.
 
-To sign a release APK/AAB locally without committing secrets:
+To sign a release APK/AAB locally without committing credentials:
 1. Create a local `paysaathi-android/keystore.properties` file (already ignored in `.gitignore`):
    ```properties
    storeFile=path/to/your-release.jks
@@ -127,13 +133,34 @@ To sign a release APK/AAB locally without committing secrets:
    keyPassword=YOUR_KEY_PASSWORD
    ```
    Or set environment variables `PAYSAATHI_KEYSTORE_PATH`, `PAYSAATHI_KEYSTORE_PASSWORD`, `PAYSAATHI_KEY_ALIAS`, and `PAYSAATHI_KEY_PASSWORD`.
-2. Build with `gradle assembleRelease` or `gradle bundleRelease`.
+2. Build with `gradle assembleRelease` (outputs `app/build/outputs/apk/release/app-release.apk` when signed, or `app-release-unsigned.apk` if no keystore is configured) or `gradle bundleRelease`.
+
+---
+
+## Installing PaySathi on a Real Android Phone (Android 11+ Sideloading Guide)
+
+Follow these steps to install `app-debug.apk` on a physical Android phone:
+
+1. **Obtain the APK:**
+   - Build `app-debug.apk` in Android Studio or via `gradle assembleDebug` (found at `paysaathi-android/app/build/outputs/apk/debug/app-debug.apk`), or download the `paysaathi-debug-apk` artifact from GitHub Actions.
+2. **Transfer the APK to your Android Phone:**
+   - Copy `app-debug.apk` to your phone's **Downloads** folder via USB cable, or transfer it using Google Drive / local file sharing.
+3. **Open the APK in Your File Manager:**
+   - Open the **Files** (or **My Files**) app on your phone, navigate to **Downloads**, and tap `app-debug.apk`.
+4. **Allow "Install Unknown Apps" (Android 11+):**
+   - If Android displays *"For your security, your phone isn't allowed to install unknown apps from this source"*, tap **Settings** on the dialog (or go to **Settings → Apps → Special app access → Install unknown apps**), choose your File Manager app, and turn on **Allow from this source**.
+   - Return and tap **Install** when prompted.
+5. **Launch & Initial Setup:**
+   - Tap **Open** to launch **PaySathi**.
+   - Register a new local account or sign in with the preloaded demo login (`9876543210` / `PaySathi1`).
+   - Grant **Camera** permission only when opening **Scan QR** (and optional **Notifications** permission on Android 13+ if you turn on device alerts in Settings).
+   - *(Recommended after installation)*: Turn **"Allow from this source"** back off in Android Settings once installed.
 
 ---
 
 ## Key User Flows
 
-Key flows available on an emulator or physical device:
+Key flows available on a physical device or emulator:
 - Welcome, Registration, and Local Demo Login
 - Home Dashboard, Quick Safety Actions, Interrupted Real UPI Recovery Banner, and Bottom Navigation (`Home`, `Security`, `History`, `Profile`)
 - Live CameraX QR Scanner, UPI Payment Preview with Offline QR Risk Breakdown, and High-Risk Acknowledgment Guard
@@ -144,7 +171,43 @@ Key flows available on an emulator or physical device:
 
 ---
 
+## Manual Physical-Device Testing Checklist
+
+Use this checklist when testing the installed APK on a real Android phone for the first time:
+
+1. **Launch, Auth & Persistence**
+   - [ ] App launches cleanly on Android 11+ without crashes.
+   - [ ] Register a local account (or log in with `9876543210` / `PaySathi1`), close the app completely, reopen it, and confirm session persistence.
+2. **Permissions & CameraX QR Scanner**
+   - [ ] Open **Scan QR**: confirm runtime Camera permission prompt appears cleanly; test both denying (opens safe guidance/Settings shortcut) and granting permission.
+   - [ ] Scan a standard `upi://pay?...` QR code, toggle flashlight, verify non-UPI/URL QRs are blocked safely, and tap **Scan Again** / Back.
+3. **QR Safety Analyzer & High-Risk Guard**
+   - [ ] Verify risk breakdown card appears before payment and `HIGH_RISK` QRs block proceeding until the explicit acknowledgment checkbox is ticked.
+4. **Demo Simulation Mode & Exports**
+   - [ ] Complete a Demo payment (`Preview → Confirmation → Processing → Receipt`), including simulating a failed demo attempt and retrying without duplicate records.
+   - [ ] Open **History → Demo Ledger** and **Insights**; export CSV, PDF, and plain-text reports via Share / Save (confirming no storage permission prompt is needed).
+5. **Pay by UPI ID**
+   - [ ] Open **Pay by UPI ID** from the dashboard, test malformed UPI IDs / `http://` rejection, enter a valid handle + amount, confirm the *"Recipient details are provided by the user and have not been independently verified"* disclaimer is visible, and review safety score.
+6. **Real UPI Intent Initiation (Cautious Voluntary Test)**
+   - [ ] Tap **Pay Using UPI App** on Preview or Pay by UPI ID, inspect the **Real UPI Payment Review** warning screen, and tap **Continue to UPI App**.
+   - [ ] Confirm Android shows the system UPI app chooser / installed UPI app (PhonePe, Google Pay, BHIM, Paytm).
+   - [ ] Cancel inside the UPI app before entering your PIN and verify PaySathi handles the return conservatively (`Returned Without Confirmation` / `Pending / Unknown`) with **"Payment status not independently verified"** displayed.
+   - [ ] *(Optional & strictly voluntary)* Only if you choose to test a real transfer, send a tiny amount (e.g., `₹1`) to your own secondary/trusted UPI ID, confirm the returned status remains labeled **unverified**, and verify `paySathiRef` in **History → Real UPI Attempts** (note: Demo Ledger totals must remain unchanged).
+7. **Interrupted-Payment Recovery**
+   - [ ] Initiate a Real UPI handoff (`Continue to UPI App`), switch to or stay in the external UPI app, and force-close/swipe away **PaySathi** from Android Recents *without* returning a result.
+   - [ ] Reopen PaySathi and verify the Home Dashboard shows the **Interrupted Real UPI Attempt** recovery banner (`UNKNOWN_AFTER_INTERRUPTION`), verification checklist, and **Open UPI App to Check History** shortcut.
+   - [ ] Record a manual **User-Reported Status** note and verify PaySathi's own unverified status label stays conservative.
+8. **My UPI Details & Receive Money QR**
+   - [ ] Open **Profile → My UPI Details**, save your personal UPI ID and display name, restart PaySathi, and confirm they persist.
+   - [ ] Open **Receive Money**: verify open-amount QR generation, toggle a requested fixed amount + note, copy UPI ID, **Share QR** PNG, and **Save QR** PNG to Downloads via SAF.
+   - [ ] Display or share the generated Receive Money QR and scan it using another phone's UPI app (PhonePe / Google Pay / BHIM / Paytm) to verify clean QR recognition and accurate payee/amount decoding.
+9. **Security Center, Notifications, Accessibility & Cleanup**
+   - [ ] Check **Security Center** (`1930` dialer and `cybercrime.gov.in` links), **Notifications**, **Settings** (Light/Dark/System theme, Normal/Large/Extra Large text scale, Android 13+ notification toggle), and **Demo Data Management** reset options.
+
+---
+
 ## Educational Purpose & Disclaimer
 
 PaySathi is an individual educational Android application. Simulated demo transactions run locally with no real money transfer, while the optional **Pay Using UPI App** action delegates real UPI payment authorization via standard Android Intent to an installed external UPI application. PaySathi does not connect to banks or payment gateways and cannot verify bank settlement.
+
 
