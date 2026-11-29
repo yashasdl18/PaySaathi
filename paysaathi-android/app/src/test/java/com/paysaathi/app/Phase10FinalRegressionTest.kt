@@ -555,6 +555,18 @@ private class RegressionSettingsStorage : SettingsStorage {
     override suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
         state.value = state.value.copy(hapticFeedbackEnabled = enabled)
     }
+    override suspend fun savePersonalUpiDetails(upiId: String, displayName: String) {
+        state.value = state.value.copy(
+            personalUpiId = upiId.trim(),
+            personalDisplayName = displayName.trim(),
+        )
+    }
+    override suspend fun clearPersonalUpiDetails() {
+        state.value = state.value.copy(
+            personalUpiId = "",
+            personalDisplayName = "",
+        )
+    }
     override suspend fun resetToDefaults() {
         state.value = AppSettings()
     }

@@ -65,6 +65,7 @@ import com.paysaathi.app.ui.history.RealAttemptDetailsScreen
 import com.paysaathi.app.ui.history.TransactionDetailsScreen
 import com.paysaathi.app.ui.insights.InsightsViewModel
 import com.paysaathi.app.ui.notifications.NotificationsViewModel
+import com.paysaathi.app.ui.payment.PayByUpiIdScreen
 import com.paysaathi.app.ui.payment.PaymentConfirmationScreen
 import com.paysaathi.app.ui.payment.PaymentProcessingScreen
 import com.paysaathi.app.ui.payment.PaymentResultScreen
@@ -74,6 +75,7 @@ import com.paysaathi.app.ui.payment.RealPaymentStep
 import com.paysaathi.app.ui.payment.RealPaymentViewModel
 import com.paysaathi.app.ui.payment.RealUpiPreviewScreen
 import com.paysaathi.app.ui.payment.RealUpiResultScreen
+import com.paysaathi.app.ui.payment.ReceiveMoneyScreen
 import com.paysaathi.app.ui.payment.UpiAppPickerDialog
 import com.paysaathi.app.ui.scanner.QrScannerScreen
 import com.paysaathi.app.ui.scanner.UpiPaymentPreviewScreen
@@ -98,6 +100,8 @@ private const val ROUTE_PAYMENT_PROCESSING = "payment_processing"
 private const val ROUTE_PAYMENT_RESULT = "payment_result"
 private const val ROUTE_REAL_UPI_PREVIEW = "real_upi_preview"
 private const val ROUTE_REAL_UPI_RESULT = "real_upi_result"
+private const val ROUTE_PAY_BY_UPI_ID = "pay_by_upi_id"
+private const val ROUTE_RECEIVE_MONEY = "receive_money"
 private const val ROUTE_NOTIFICATIONS = "notifications_center"
 private const val ROUTE_SETTINGS = "app_settings"
 private const val ROUTE_ABOUT = "about_paysathi"
@@ -506,6 +510,18 @@ fun MainHomeShell(
                         historyInitialTab = HistoryLedgerTab.REAL_UPI_ATTEMPTS
                         navigateToTab(BottomTab.HISTORY)
                     },
+                    onOpenPayByUpiId = {
+                        paymentViewModel.resetFlow()
+                        realPaymentViewModel.reset()
+                        tabNavController.navigate(ROUTE_PAY_BY_UPI_ID) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenReceiveMoney = {
+                        tabNavController.navigate(ROUTE_RECEIVE_MONEY) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable(BottomTab.SECURITY.route) {
@@ -560,6 +576,14 @@ fun MainHomeShell(
                     onLogout = onLogout,
                     onOpenAbout = {
                         tabNavController.navigate(ROUTE_ABOUT) {
+                            launchSingleTop = true
+                        }
+                    },
+                    appSettings = appSettings,
+                    onSavePersonalUpiDetails = settingsViewModel::savePersonalUpiDetails,
+                    onClearPersonalUpiDetails = settingsViewModel::clearPersonalUpiDetails,
+                    onOpenReceiveMoneyQr = {
+                        tabNavController.navigate(ROUTE_RECEIVE_MONEY) {
                             launchSingleTop = true
                         }
                     },
@@ -686,6 +710,49 @@ fun MainHomeShell(
                     },
                     onBack = { tabNavController.popBackStack() },
                     resetTrigger = scannerResetTrigger,
+                )
+            }
+
+            composable(ROUTE_PAY_BY_UPI_ID) {
+                PayByUpiIdScreen(
+                    showSecurityPreCheckTips = appSettings.showSecurityPreCheckTips,
+                    onHighRiskAttemptPrepared = { details, safetyResult ->
+                        coroutineScope.launch {
+                            val saved = resolvedNotificationRepository.recordHighRiskQrNotification(
+                                details = details,
+                                safetyResult = safetyResult,
+                                enabled = appSettings.highRiskAlertsEnabled,
+                            )
+                            SystemNotificationHelper.showIfPermitted(
+                                context = appContext,
+                                notification = saved,
+                                systemNotificationsEnabled = appSettings.systemNotificationsEnabled,
+                            )
+                        }
+                    },
+                    onProceedToRealPayment = { draft ->
+                        if (realPaymentViewModel.startFromValidatedDraft(draft)) {
+                            tabNavController.navigate(ROUTE_REAL_UPI_PREVIEW) {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onBack = { tabNavController.popBackStack() },
+                )
+            }
+
+            composable(ROUTE_RECEIVE_MONEY) {
+                ReceiveMoneyScreen(
+                    appSettings = appSettings,
+                    userFullName = user.fullName,
+                    onGoToProfileSetup = {
+                        tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
+                        navigateToTab(BottomTab.PROFILE)
+                    },
+                    onReturnToDashboard = {
+                        tabNavController.popBackStack(BottomTab.HOME.route, inclusive = false)
+                    },
+                    onBack = { tabNavController.popBackStack() },
                 )
             }
 

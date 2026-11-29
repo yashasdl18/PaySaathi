@@ -7,6 +7,8 @@ import com.paysaathi.app.data.local.SettingsStorage
 import com.paysaathi.app.domain.model.AppSettings
 import com.paysaathi.app.domain.model.TextScaleMode
 import com.paysaathi.app.domain.model.ThemeMode
+import com.paysaathi.app.domain.upi.ManualUpiPaymentValidator
+import com.paysaathi.app.domain.upi.PersonalUpiProfileResult
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -62,6 +64,34 @@ class SettingsViewModel(
     fun setHapticFeedbackEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsStorage.setHapticFeedbackEnabled(enabled)
+        }
+    }
+
+    fun savePersonalUpiDetails(
+        rawUpiId: String,
+        rawDisplayName: String,
+        onResult: (PersonalUpiProfileResult) -> Unit = {},
+    ) {
+        val validation = ManualUpiPaymentValidator.validatePersonalUpiProfile(
+            rawUpiId = rawUpiId,
+            rawDisplayName = rawDisplayName,
+        )
+        if (validation is PersonalUpiProfileResult.Valid) {
+            viewModelScope.launch {
+                settingsStorage.savePersonalUpiDetails(
+                    upiId = validation.upiId,
+                    displayName = validation.displayName,
+                )
+                onResult(validation)
+            }
+        } else {
+            onResult(validation)
+        }
+    }
+
+    fun clearPersonalUpiDetails() {
+        viewModelScope.launch {
+            settingsStorage.clearPersonalUpiDetails()
         }
     }
 

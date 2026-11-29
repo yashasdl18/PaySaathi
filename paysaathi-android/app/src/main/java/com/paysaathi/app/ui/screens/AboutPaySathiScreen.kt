@@ -193,7 +193,7 @@ fun AboutPaySathiScreen(
                             color = semantic.alertContent,
                         )
                         Text(
-                            text = "When initiating a real payment, authorization (UPI PIN and bank debit) occurs strictly inside your chosen external UPI app (such as PhonePe, Google Pay, BHIM, or Paytm). PaySathi does not connect to banks or NPCI servers and cannot independently verify bank settlement.",
+                            text = "When initiating a real payment (via scanned QR or Pay by UPI ID), authorization (UPI PIN and bank debit) occurs strictly inside your chosen external UPI app (such as PhonePe, Google Pay, BHIM, or Paytm). For Receive Money QR codes, PaySathi encodes your self-entered UPI ID offline and cannot independently verify incoming payments or bank settlement.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = semantic.alertContent,
                         )

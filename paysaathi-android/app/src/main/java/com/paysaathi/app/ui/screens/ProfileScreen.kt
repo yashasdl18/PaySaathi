@@ -20,10 +20,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -47,14 +50,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.paysaathi.app.BuildConfig
+import com.paysaathi.app.domain.model.AppSettings
 import com.paysaathi.app.domain.model.UserAccount
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
+import com.paysaathi.app.domain.upi.ManualUpiPaymentValidator
+import com.paysaathi.app.domain.upi.PersonalUpiProfileResult
+import com.paysaathi.app.domain.upi.PersonalUpiQrBuilder
 import com.paysaathi.app.domain.validation.AuthValidator
 import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.NavyPrimary
+import com.paysaathi.app.ui.theme.TealAccent
 import com.paysaathi.app.ui.theme.paySathiColors
 
 @Composable
@@ -69,15 +78,26 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenAbout: (() -> Unit)? = null,
+    appSettings: AppSettings = AppSettings(),
+    onSavePersonalUpiDetails: (upiId: String, displayName: String, onResult: (PersonalUpiProfileResult) -> Unit) -> Unit = { _, _, cb ->
+        cb(PersonalUpiProfileResult.Invalid(summaryMessage = "Personal UPI settings unavailable."))
+    },
+    onClearPersonalUpiDetails: () -> Unit = {},
+    onOpenReceiveMoneyQr: () -> Unit = {},
 ) {
     val semantic = MaterialTheme.paySathiColors
     var showEditDialog by remember { mutableStateOf(false) }
+    var showMyUpiDialog by remember { mutableStateOf(false) }
+    var showRemoveUpiConfirmDialog by remember { mutableStateOf(false) }
+    var upiFeedbackMessage by remember { mutableStateOf<String?>(null) }
     var showHelpDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("profile_list"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -211,6 +231,184 @@ fun ProfileScreen(
             }
         }
 
+        // Phase 13: My UPI Details (Personal UPI ID & Display Name for Receive Money QR)
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.QrCode2,
+                                contentDescription = null,
+                                tint = TealAccent,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Text(
+                                text = "My UPI Details",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = semantic.navyContainer,
+                        ) {
+                            Text(
+                                text = if (appSettings.hasPersonalUpiDetails) "SAVED LOCALLY" else "NOT SET",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = semantic.navyText,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+
+                    if (upiFeedbackMessage != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = semantic.safeContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = upiFeedbackMessage!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = semantic.safeContent,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+
+                    if (appSettings.hasPersonalUpiDetails) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Display Name: ${appSettings.resolvedPersonalDisplayName(user.fullName)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "Personal UPI ID: ${appSettings.personalUpiId}",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "Add your own UPI ID and display name locally to generate a personal Receive Money QR code.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = semantic.cautionContainer,
+                        border = BorderStroke(1.dp, semantic.cautionBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = PersonalUpiQrBuilder.PROFILE_OWNERSHIP_DISCLAIMER,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semantic.cautionContent,
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    }
+
+                    if (appSettings.hasPersonalUpiDetails) {
+                        Button(
+                            onClick = onOpenReceiveMoneyQr,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 50.dp)
+                                .testTag("profile_generate_receive_qr_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TealAccent,
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Generate Receive Money QR", fontWeight = FontWeight.Bold)
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    upiFeedbackMessage = null
+                                    showMyUpiDialog = true
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("profile_edit_upi_button"),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Edit UPI Details", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { showRemoveUpiConfirmDialog = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("profile_remove_upi_button"),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, semantic.alertBorder),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = semantic.alertContent,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Remove", fontWeight = FontWeight.Bold, color = semantic.alertContent)
+                            }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                upiFeedbackMessage = null
+                                showMyUpiDialog = true
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("profile_add_upi_button"),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(Icons.Rounded.AlternateEmail, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Add My UPI Details", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
         // Options Card
         item {
             Card(
@@ -281,6 +479,56 @@ fun ProfileScreen(
             isSaving = isSavingProfile,
             onSave = onEditProfile,
             onDismiss = { showEditDialog = false },
+        )
+    }
+
+    if (showMyUpiDialog) {
+        MyUpiDetailsDialog(
+            initialUpiId = appSettings.personalUpiId,
+            initialDisplayName = appSettings.personalDisplayName.ifBlank { user.fullName },
+            onSave = { upiId, displayName, onComplete ->
+                onSavePersonalUpiDetails(upiId, displayName) { result ->
+                    when (result) {
+                        is PersonalUpiProfileResult.Valid -> {
+                            upiFeedbackMessage = "Saved personal UPI ID locally: ${result.upiId}"
+                            onComplete(null)
+                        }
+                        is PersonalUpiProfileResult.Invalid -> {
+                            onComplete(result.summaryMessage)
+                        }
+                    }
+                }
+            },
+            onDismiss = { showMyUpiDialog = false },
+        )
+    }
+
+    if (showRemoveUpiConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showRemoveUpiConfirmDialog = false },
+            title = { Text("Remove My UPI Details?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "This removes your saved personal UPI ID and display name from this device. You can add it again anytime."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRemoveUpiConfirmDialog = false
+                        onClearPersonalUpiDetails()
+                        upiFeedbackMessage = "Removed personal UPI details from this device."
+                    },
+                    modifier = Modifier.testTag("profile_confirm_remove_upi_button"),
+                ) {
+                    Text("Remove", color = AlertRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveUpiConfirmDialog = false }) {
+                    Text("Cancel", fontWeight = FontWeight.SemiBold)
+                }
+            },
         )
     }
 
@@ -475,6 +723,90 @@ private fun EditProfileDialog(
         },
         dismissButton = {
             TextButton(enabled = !isSaving, onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun MyUpiDetailsDialog(
+    initialUpiId: String,
+    initialDisplayName: String,
+    onSave: (upiId: String, displayName: String, onComplete: (String?) -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var upiId by remember { mutableStateOf(initialUpiId) }
+    var displayName by remember { mutableStateOf(initialDisplayName) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("My UPI Details", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (error != null) {
+                    Text(
+                        text = error!!,
+                        color = AlertRed,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                OutlinedTextField(
+                    value = upiId,
+                    onValueChange = {
+                        upiId = it
+                        error = null
+                    },
+                    label = { Text("Your UPI ID *") },
+                    placeholder = { Text("yourname@okaxis") },
+                    singleLine = true,
+                    modifier = Modifier.testTag("profile_upi_id_input"),
+                )
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = {
+                        displayName = it
+                        error = null
+                    },
+                    label = { Text("Display Name (Optional)") },
+                    placeholder = { Text("Name shown to payers") },
+                    singleLine = true,
+                    modifier = Modifier.testTag("profile_upi_name_input"),
+                )
+                Text(
+                    text = "PaySathi does not bank-verify your UPI ID. Double-check spelling before sharing your Receive QR.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val localValidation = ManualUpiPaymentValidator.validatePersonalUpiProfile(
+                        rawUpiId = upiId,
+                        rawDisplayName = displayName,
+                    )
+                    if (localValidation is PersonalUpiProfileResult.Invalid) {
+                        error = localValidation.summaryMessage
+                    } else {
+                        onSave(upiId, displayName) { err ->
+                            if (err == null) {
+                                onDismiss()
+                            } else {
+                                error = err
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.testTag("profile_upi_save_button"),
+            ) {
+                Text("Save", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         },

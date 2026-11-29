@@ -67,7 +67,7 @@ fun RealUpiPreviewScreen(
     hasLaunchedActiveRequest: Boolean = false,
 ) {
     val semantic = MaterialTheme.paySathiColors
-    val recipientDisplay = request.payeeName?.takeIf { it.isNotBlank() } ?: "Not provided in QR"
+    val recipientDisplay = request.payeeName?.takeIf { it.isNotBlank() } ?: "Not provided"
     val formattedAmount = PaymentAmountValidator.formatInr(request.amountPaise)
 
     Scaffold(
@@ -303,6 +303,19 @@ fun RealUpiPreviewScreen(
                             } else {
                                 "None detected on this device"
                             },
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = semantic.cautionContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = com.paysaathi.app.domain.upi.ManualUpiPaymentValidator.UNVERIFIED_RECIPIENT_DISCLAIMER,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = semantic.cautionContent,
+                            modifier = Modifier.padding(10.dp),
                         )
                     }
                 }

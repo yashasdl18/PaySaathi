@@ -31,6 +31,8 @@ interface SettingsStorage {
     suspend fun setSystemNotificationsEnabled(enabled: Boolean)
     suspend fun setShowSecurityPreCheckTips(enabled: Boolean)
     suspend fun setHapticFeedbackEnabled(enabled: Boolean)
+    suspend fun savePersonalUpiDetails(upiId: String, displayName: String)
+    suspend fun clearPersonalUpiDetails()
     suspend fun resetToDefaults()
 }
 
@@ -98,6 +100,26 @@ class SettingsDataStore(
         }
     }
 
+    override suspend fun savePersonalUpiDetails(upiId: String, displayName: String) {
+        val cleanedUpiId = upiId.trim()
+        val cleanedDisplayName = displayName.trim()
+        dataStore.edit { prefs ->
+            prefs[KEY_PERSONAL_UPI_ID] = cleanedUpiId
+            if (cleanedDisplayName.isEmpty()) {
+                prefs.remove(KEY_PERSONAL_DISPLAY_NAME)
+            } else {
+                prefs[KEY_PERSONAL_DISPLAY_NAME] = cleanedDisplayName
+            }
+        }
+    }
+
+    override suspend fun clearPersonalUpiDetails() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_PERSONAL_UPI_ID)
+            prefs.remove(KEY_PERSONAL_DISPLAY_NAME)
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
             prefs.clear()
@@ -121,6 +143,8 @@ class SettingsDataStore(
             systemNotificationsEnabled = this[KEY_SYSTEM_NOTIFICATIONS] ?: false,
             showSecurityPreCheckTips = this[KEY_SECURITY_PRECHECK_TIPS] ?: true,
             hapticFeedbackEnabled = this[KEY_HAPTIC_FEEDBACK] ?: true,
+            personalUpiId = this[KEY_PERSONAL_UPI_ID]?.trim().orEmpty(),
+            personalDisplayName = this[KEY_PERSONAL_DISPLAY_NAME]?.trim().orEmpty(),
         )
     }
 
@@ -132,5 +156,7 @@ class SettingsDataStore(
         val KEY_SYSTEM_NOTIFICATIONS = booleanPreferencesKey("system_notifications_enabled")
         val KEY_SECURITY_PRECHECK_TIPS = booleanPreferencesKey("show_security_precheck_tips")
         val KEY_HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback_enabled")
+        val KEY_PERSONAL_UPI_ID = stringPreferencesKey("personal_upi_id")
+        val KEY_PERSONAL_DISPLAY_NAME = stringPreferencesKey("personal_display_name")
     }
 }

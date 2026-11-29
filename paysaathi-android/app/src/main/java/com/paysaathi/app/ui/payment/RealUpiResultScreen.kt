@@ -277,7 +277,7 @@ fun RealUpiResultScreen(
 
                     RealResultDetailRow(
                         label = "Recipient",
-                        value = attempt.recipientName ?: "Not provided in QR",
+                        value = attempt.recipientName ?: "Not provided",
                     )
                     RealResultDetailRow(label = "Recipient UPI ID", value = attempt.recipientUpiId)
                     RealResultDetailRow(label = "Amount", value = attempt.formattedAmount)

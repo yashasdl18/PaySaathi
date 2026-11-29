@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CrisisAlert
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.School
@@ -96,6 +98,8 @@ fun HomeDashboardScreen(
     interruptedRealAttempts: List<RealPaymentAttempt> = emptyList(),
     onOpenInterruptedAttempt: (String) -> Unit = {},
     onOpenRealHistory: () -> Unit = {},
+    onOpenPayByUpiId: () -> Unit = {},
+    onOpenReceiveMoney: () -> Unit = {},
 ) {
     val displayName = userName.trim().ifEmpty { "User" }
     val greetingPrefix = remember(currentHourOfDay) { greetingPrefixForHour(currentHourOfDay) }
@@ -338,6 +342,37 @@ fun HomeDashboardScreen(
                         iconTint = semantic.tealText,
                         onClick = { onOpenPlaceholderFeature(PlaceholderFeature.PAY_GUARD) },
                         modifier = Modifier.weight(1f),
+                    )
+                }
+
+                // Phase 13: Direct Pay by UPI ID & Receive Money QR Shortcuts
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    QuickActionTile(
+                        title = "Pay by UPI ID",
+                        subtitle = "Enter UPI ID & pay",
+                        icon = Icons.Rounded.AlternateEmail,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        iconBackground = semantic.navyContainer,
+                        iconTint = semantic.navyText,
+                        onClick = onOpenPayByUpiId,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("dashboard_pay_by_upi_id"),
+                    )
+                    QuickActionTile(
+                        title = "Receive Money",
+                        subtitle = "My personal UPI QR",
+                        icon = Icons.Rounded.QrCode2,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        iconBackground = semantic.tealContainer,
+                        iconTint = semantic.tealText,
+                        onClick = onOpenReceiveMoney,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("dashboard_receive_money"),
                     )
                 }
             }

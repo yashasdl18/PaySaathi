@@ -276,7 +276,7 @@ fun RealAttemptDetailsScreen(
                     AttemptDetailRow(label = "PaySathi Reference", value = attempt.paySathiRef)
                     AttemptDetailRow(
                         label = "Recipient",
-                        value = attempt.recipientName ?: "Not provided in QR",
+                        value = attempt.recipientName ?: "Not provided",
                     )
                     AttemptDetailRow(label = "UPI ID", value = attempt.recipientUpiId)
                     AttemptDetailRow(label = "Amount", value = attempt.formattedAmount)

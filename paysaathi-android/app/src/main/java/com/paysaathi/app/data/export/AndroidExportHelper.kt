@@ -2,6 +2,8 @@ package com.paysaathi.app.data.export
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -10,6 +12,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import com.paysaathi.app.domain.export.InsightsReportExporter
 import com.paysaathi.app.domain.insights.TransactionInsights
+import com.paysaathi.app.domain.qr.QrCodeMatrix
 import java.io.File
 import java.io.OutputStream
 
@@ -180,18 +183,97 @@ object AndroidExportHelper {
         }
     }
 
+    fun renderQrMatrixToBitmap(
+        matrix: QrCodeMatrix,
+        imageSizePx: Int = 900,
+        quietZoneModules: Int = 4,
+    ): Bitmap {
+        val totalModules = matrix.size + quietZoneModules * 2
+        val modulePx = (imageSizePx / totalModules).coerceAtLeast(4)
+        val actualSize = totalModules * modulePx
+        val bitmap = Bitmap.createBitmap(actualSize, actualSize, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+
+        val darkPaint = Paint().apply {
+            color = Color.BLACK
+            style = Paint.Style.FILL
+            isAntiAlias = false
+        }
+
+        for (y in 0 until matrix.size) {
+            for (x in 0 until matrix.size) {
+                if (matrix[x, y]) {
+                    val left = ((x + quietZoneModules) * modulePx).toFloat()
+                    val top = ((y + quietZoneModules) * modulePx).toFloat()
+                    canvas.drawRect(
+                        left,
+                        top,
+                        left + modulePx,
+                        top + modulePx,
+                        darkPaint,
+                    )
+                }
+            }
+        }
+        return bitmap
+    }
+
+    fun buildSuggestedReceiveQrFilename(upiId: String): String {
+        val safeHandle = upiId.trim()
+            .substringBefore('@')
+            .replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .trim('_')
+            .ifEmpty { "personal" }
+            .take(28)
+        return "paysathi_receive_qr_${safeHandle}.png"
+    }
+
+    fun writeQrPngToCache(
+        context: Context,
+        filename: String,
+        bitmap: Bitmap,
+    ): File {
+        val safeName = sanitizeFilename(filename, "paysathi_receive_qr.png")
+        val file = File(ensureExportsDir(context), safeName)
+        file.outputStream().use { stream ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            stream.flush()
+        }
+        return file
+    }
+
+    fun writeBitmapPngToUri(
+        context: Context,
+        uri: Uri,
+        bitmap: Bitmap,
+    ): Boolean = try {
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            stream.flush()
+            ok
+        } ?: false
+    } catch (_: Exception) {
+        false
+    }
+
     fun shareFile(
         context: Context,
         file: File,
         mimeType: String,
         chooserTitle: String,
+        shareSubject: String = "PaySathi Demo Export",
+        extraText: String? = null,
     ): Boolean = try {
         val authority = "${context.packageName}.fileprovider"
         val uri = FileProvider.getUriForFile(context, authority, file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "PaySathi Demo Export")
+            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+            if (!extraText.isNullOrBlank()) {
+                putExtra(Intent.EXTRA_TEXT, extraText)
+            }
             clipData = android.content.ClipData.newRawUri("", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
