@@ -161,6 +161,7 @@ object UpiQrParser {
 
     private fun parseQueryParameters(rawQuery: String): Map<String, String> {
         val result = linkedMapOf<String, String>()
+        val criticalSingleKeys = setOf("pa", "am", "cu")
         val pairs = rawQuery.split('&')
         for (pair in pairs) {
             if (pair.isEmpty()) continue
@@ -173,8 +174,11 @@ object UpiQrParser {
             if (key.isEmpty()) continue
 
             val decodedValue = URLDecoder.decode(rawValue, StandardCharsets.UTF_8.name())
-            if (!result.containsKey(key)) {
+            val existing = result[key]
+            if (existing == null) {
                 result[key] = decodedValue
+            } else if (key in criticalSingleKeys && !existing.trim().equals(decodedValue.trim(), ignoreCase = (key == "cu"))) {
+                throw IllegalArgumentException("Conflicting duplicate parameter '$key'")
             }
         }
         return result

@@ -113,7 +113,7 @@ class AndroidUpiIntentLauncher(
     }
 
     private fun queryMatchingActivities(intent: Intent) =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.packageManager.queryIntentActivities(
                 intent,
                 PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
@@ -121,6 +121,9 @@ class AndroidUpiIntentLauncher(
         } else {
             @Suppress("DEPRECATION")
             context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        }).filter { info ->
+            val activityInfo = info.activityInfo
+            activityInfo != null && activityInfo.exported && activityInfo.packageName.isNotBlank()
         }
 
     companion object {

@@ -293,6 +293,7 @@ fun RealUpiPreviewScreen(
                     if (!request.merchantCode.isNullOrBlank()) {
                         RealPreviewDetailRow(label = "Merchant Code", value = request.merchantCode)
                     }
+                    RealPreviewDetailRow(label = "Payment Reference (tr)", value = request.transactionRef)
                     RealPreviewDetailRow(label = "PaySathi Initiation Ref", value = request.paySathiRef)
                     RealPreviewDetailRow(label = "Payment Channel", value = "External UPI App (Intent)")
                     if (compatibleAppCount != null) {
@@ -408,6 +409,33 @@ fun RealUpiPreviewScreen(
                         fontWeight = FontWeight.SemiBold,
                         color = semantic.navyText,
                     )
+                }
+            }
+
+            if (compatibleAppCount == 0 && launchError == null) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = semantic.cautionContainer),
+                    border = BorderStroke(1.5.dp, semantic.cautionBorder),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "No Compatible UPI App Detected",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = semantic.cautionContent,
+                        )
+                        Text(
+                            text = "Install a compatible UPI application (such as PhonePe, Google Pay, BHIM, or Paytm) to authorize a real payment, or go back to practice safely in Demo Simulation Mode.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semantic.cautionContent,
+                        )
+                    }
                 }
             }
 

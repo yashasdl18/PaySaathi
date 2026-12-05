@@ -654,6 +654,67 @@ fun HistoryScreen(
                 }
             }
 
+            if (uiState.allRealAttempts.isNotEmpty()) {
+                item {
+                    val initiatedCount = uiState.allRealAttempts.count {
+                        it.status == RealPaymentAttemptStatus.INITIATED
+                    }
+                    val unverifiedSuccessCount = uiState.allRealAttempts.count {
+                        it.status == RealPaymentAttemptStatus.SUCCESS_UNVERIFIED
+                    }
+                    val pendingOrCancelledCount = uiState.allRealAttempts.count {
+                        it.status == RealPaymentAttemptStatus.PENDING_UNVERIFIED ||
+                            it.status == RealPaymentAttemptStatus.USER_RETURNED_UNVERIFIED ||
+                            it.status == RealPaymentAttemptStatus.UNKNOWN_AFTER_INTERRUPTION
+                    }
+                    val failedCount = uiState.allRealAttempts.count {
+                        it.status == RealPaymentAttemptStatus.FAILED_UNVERIFIED ||
+                            it.status == RealPaymentAttemptStatus.LAUNCH_FAILED
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Real UPI Attempts Summary",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = semantic.cautionContainer,
+                                ) {
+                                    Text(
+                                        text = "UNVERIFIED LOGS",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = semantic.cautionContent,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "$initiatedCount initiated · $unverifiedSuccessCount unverified success-like · $pendingOrCancelledCount pending/returned · $failedCount failed",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),

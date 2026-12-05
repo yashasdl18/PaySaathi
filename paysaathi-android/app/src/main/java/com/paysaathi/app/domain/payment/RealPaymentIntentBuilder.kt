@@ -4,6 +4,7 @@ import com.paysaathi.app.domain.safety.QrRiskLevel
 import com.paysaathi.app.domain.upi.UpiPaymentDetails
 import com.paysaathi.app.domain.upi.UpiQrParser
 import java.nio.charset.StandardCharsets
+import java.util.UUID
 
 enum class RealPaymentValidationField {
     UPI_ID,
@@ -107,7 +108,8 @@ object RealPaymentIntentBuilder {
         val sanitizedName = sanitizeText(details.payeeName, MAX_NAME_LENGTH)
         val sanitizedNote = sanitizeText(details.transactionNote, MAX_NOTE_LENGTH)
         val sanitizedMc = details.merchantCode?.trim()?.takeIf { SAFE_MC_REGEX.matches(it) }
-        val cleanPaySathiRef = sanitizeRef(paySathiRef) ?: "PSUPI0001"
+        val cleanPaySathiRef = sanitizeRef(paySathiRef)
+            ?: "PSUPI${UUID.randomUUID().toString().replace("-", "").take(8).uppercase()}"
         val sanitizedTr = sanitizeRef(details.transactionRef) ?: cleanPaySathiRef
 
         val request = RealPaymentRequest(
@@ -149,13 +151,13 @@ object RealPaymentIntentBuilder {
     fun buildOrderedQueryParameters(request: RealPaymentRequest): List<Pair<String, String>> {
         val pairs = mutableListOf<Pair<String, String>>()
         pairs.add("pa" to request.payeeUpiId.trim())
-        request.payeeName?.takeIf { it.isNotBlank() }?.let { pairs.add("pn" to it) }
-        request.merchantCode?.takeIf { it.isNotBlank() }?.let { pairs.add("mc" to it) }
-        pairs.add("tr" to request.transactionRef)
-        request.transactionNote?.takeIf { it.isNotBlank() }?.let { pairs.add("tn" to it) }
-        pairs.add("am" to request.amountDecimalString)
-        pairs.add("cu" to request.currency)
-        return pairs
+        request.payeeName?.trim()?.takeIf { it.isNotBlank() }?.let { pairs.add("pn" to it) }
+        request.merchantCode?.trim()?.takeIf { SAFE_MC_REGEX.matches(it) }?.let { pairs.add("mc" to it) }
+        request.transactionRef.trim().takeIf { it.isNotBlank() }?.let { pairs.add("tr" to it) }
+        request.transactionNote?.trim()?.takeIf { it.isNotBlank() }?.let { pairs.add("tn" to it) }
+        pairs.add("am" to request.amountDecimalString.trim())
+        pairs.add("cu" to request.currency.trim().uppercase())
+        return pairs.distinctBy { it.first }
     }
 
     fun sanitizeText(raw: String?, maxLength: Int): String? {

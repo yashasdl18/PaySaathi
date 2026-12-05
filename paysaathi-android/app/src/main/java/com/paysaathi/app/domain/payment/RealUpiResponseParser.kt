@@ -49,6 +49,7 @@ object RealUpiResponseParser {
     private enum class NormalizedStatusBucket {
         SUCCESS,
         FAILURE,
+        CANCELLED,
         PENDING,
         UNKNOWN,
     }
@@ -153,6 +154,14 @@ object RealUpiResponseParser {
                 rawResponseSummary = summary,
             )
 
+            NormalizedStatusBucket.CANCELLED -> RealUpiReturnOutcome(
+                status = RealPaymentAttemptStatus.USER_RETURNED_UNVERIFIED,
+                headline = "Returned Without Confirmation",
+                explanation = "The external UPI app indicated that the payment was cancelled or you returned without confirming. Do not assume no debit occurred; verify your UPI app or bank statement if unsure.",
+                externalTxnRef = externalRef,
+                rawResponseSummary = summary,
+            )
+
             NormalizedStatusBucket.UNKNOWN, null -> {
                 if (resultCode == ANDROID_RESULT_CANCELED && !hasAnyResponseText) {
                     RealUpiReturnOutcome(
@@ -178,8 +187,9 @@ object RealUpiResponseParser {
     private fun classifyStatusToken(rawStatus: String): NormalizedStatusBucket {
         val normalized = rawStatus.trim().uppercase()
         return when (normalized) {
-            "SUCCESS", "SUCCESSFUL", "COMPLETED" -> NormalizedStatusBucket.SUCCESS
-            "FAILURE", "FAILED", "FAIL", "DECLINED", "REJECTED", "ERROR" -> NormalizedStatusBucket.FAILURE
+            "SUCCESS", "SUCCESSFUL", "COMPLETED", "TXN_SUCCESS" -> NormalizedStatusBucket.SUCCESS
+            "FAILURE", "FAILED", "FAIL", "DECLINED", "REJECTED", "ERROR", "TXN_FAILURE" -> NormalizedStatusBucket.FAILURE
+            "CANCELLED", "CANCELED", "USER_CANCELLED", "USER_CANCELED", "ABORTED" -> NormalizedStatusBucket.CANCELLED
             "SUBMITTED", "PENDING", "IN_PROGRESS", "PROCESSING", "INITIATED", "UNKNOWN" -> NormalizedStatusBucket.PENDING
             else -> NormalizedStatusBucket.UNKNOWN
         }

@@ -838,6 +838,10 @@ fun MainHomeShell(
                                     realPaymentViewModel.onLaunchActivityException(
                                         "Unable to open external UPI application due to system restrictions."
                                     )
+                                } catch (_: Exception) {
+                                    realPaymentViewModel.onLaunchActivityException(
+                                        "Unable to hand off payment to an external UPI application."
+                                    )
                                 }
                             }
                         },
