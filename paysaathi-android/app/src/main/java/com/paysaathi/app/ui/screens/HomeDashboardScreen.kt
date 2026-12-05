@@ -3,10 +3,11 @@ package com.paysaathi.app.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,10 +16,12 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -26,8 +29,10 @@ import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CrisisAlert
+import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.QrCode2
@@ -56,11 +61,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -79,6 +85,10 @@ import com.paysaathi.app.ui.components.SectionHeader
 import com.paysaathi.app.ui.components.SecurityOverviewCard
 import com.paysaathi.app.ui.theme.AlertRed
 import com.paysaathi.app.ui.theme.CautionAmber
+import com.paysaathi.app.ui.theme.NavyPrimary
+import com.paysaathi.app.ui.theme.NavySecondary
+import com.paysaathi.app.ui.theme.SafeEmerald
+import com.paysaathi.app.ui.theme.TealAccent
 import com.paysaathi.app.ui.theme.paySathiColors
 import java.util.Calendar
 
@@ -207,7 +217,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Commercial Digital Payment Hero Showcase Card
+        // Native Compose Digital Payment Hero Showcase Card
         item {
             AnimatedVisibility(
                 visible = contentVisible,
@@ -519,81 +529,203 @@ private fun HomeHeroShowcaseCard(
     modifier: Modifier = Modifier,
 ) {
     val semantic = MaterialTheme.paySathiColors
+    val heroBackgroundBrush = Brush.linearGradient(
+        colors = listOf(
+            NavyPrimary,
+            NavySecondary,
+            SafeEmerald,
+        ),
+    )
+
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("home_hero_photo_card"),
+            .testTag("home_hero_showcase_card"),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        colors = CardDefaults.cardColors(containerColor = NavyPrimary),
+        border = BorderStroke(1.dp, TealAccent.copy(alpha = 0.45f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(176.dp),
+                .background(heroBackgroundBrush),
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_home_hero_payment_1796483115816),
-                contentDescription = stringResource(R.string.home_hero_photo_desc),
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                modifier = Modifier.fillMaxSize(),
-            )
+            val isCompactWidth = maxWidth < 340.dp
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.42f to Color.Transparent,
-                            1.0f to Color.Black.copy(alpha = 0.72f),
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val glowCenter = Offset(x = size.width * 0.88f, y = size.height * 0.28f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            TealAccent.copy(alpha = 0.34f),
+                            Color.Transparent,
                         ),
+                        center = glowCenter,
+                        radius = size.maxDimension * 0.55f,
                     ),
-            )
+                    center = glowCenter,
+                    radius = size.maxDimension * 0.55f,
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.08f),
+                    radius = size.minDimension * 0.42f,
+                    center = Offset(x = size.width * 0.92f, y = size.height * 0.78f),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.06f),
+                    radius = size.minDimension * 0.62f,
+                    center = Offset(x = size.width * 0.92f, y = size.height * 0.78f),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
 
-            Column(
+            Row(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = semantic.tealContainer.copy(alpha = 0.94f),
-                    border = BorderStroke(1.dp, semantic.safeBorder.copy(alpha = 0.55f)),
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = semantic.tealContainer.copy(alpha = 0.95f),
+                        border = BorderStroke(1.dp, semantic.safeBorder.copy(alpha = 0.65f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VerifiedUser,
+                                contentDescription = null,
+                                tint = semantic.tealText,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.home_hero_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = semantic.tealText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.home_hero_caption),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
-                            contentDescription = null,
-                            tint = semantic.tealText,
-                            modifier = Modifier.size(14.dp),
+                        HeroTrustChip(
+                            icon = Icons.Rounded.QrCodeScanner,
+                            label = "QR Verified",
                         )
-                        Text(
-                            text = stringResource(R.string.home_hero_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = semantic.tealText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        HeroTrustChip(
+                            icon = Icons.Rounded.Lock,
+                            label = "UPI Handoff",
                         )
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.home_hero_caption),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                if (!isCompactWidth) {
+                    HeroPaymentEmblem()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroTrustChip(
+    icon: ImageVector,
+    label: String,
+) {
+    val semantic = MaterialTheme.paySathiColors
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = Color.White.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = semantic.safeBorder,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.95f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroPaymentEmblem() {
+    val semantic = MaterialTheme.paySathiColors
+    Box(
+        modifier = Modifier
+            .size(92.dp)
+            .padding(end = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.size(80.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = Color.White.copy(alpha = 0.13f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.QrCode2,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(44.dp),
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 4.dp, y = (-4).dp)
+                .size(30.dp),
+            shape = CircleShape,
+            color = semantic.tealContainer,
+            border = BorderStroke(2.dp, NavyPrimary),
+            shadowElevation = 2.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.CurrencyRupee,
+                    contentDescription = null,
+                    tint = semantic.tealText,
+                    modifier = Modifier.size(17.dp),
                 )
             }
         }
