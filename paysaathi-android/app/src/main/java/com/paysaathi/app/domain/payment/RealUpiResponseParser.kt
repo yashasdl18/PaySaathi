@@ -93,11 +93,11 @@ object RealUpiResponseParser {
         }
 
         val externalRef = sanitizeRef(
-            txnIdExtra?.takeIf { it.isNotBlank() }
+            txnIdExtra?.takeIf { it.isNotBlank() }?.let(::safePercentDecode)
                 ?: parsed.firstValue("txnid")
-                ?: approvalRefExtra?.takeIf { it.isNotBlank() }
+                ?: approvalRefExtra?.takeIf { it.isNotBlank() }?.let(::safePercentDecode)
                 ?: parsed.firstValue("approvalrefno")
-                ?: txnRefExtra?.takeIf { it.isNotBlank() }
+                ?: txnRefExtra?.takeIf { it.isNotBlank() }?.let(::safePercentDecode)
                 ?: parsed.firstValue("txnref")
         )
 
@@ -271,11 +271,7 @@ object RealUpiResponseParser {
         return String(out.toByteArray(), StandardCharsets.UTF_8)
     }
 
-    private fun sanitizeRef(raw: String?): String? {
-        if (raw == null) return null
-        val decoded = safePercentDecode(raw)
-        return sanitizeValue(decoded, maxLen = 64)
-    }
+    private fun sanitizeRef(raw: String?): String? = sanitizeValue(raw, maxLen = 64)
 
     private fun sanitizeValue(raw: String?, maxLen: Int): String? {
         if (raw == null) return null

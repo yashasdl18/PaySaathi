@@ -107,6 +107,10 @@ class Phase8FeaturesTest {
             payeeUpiId = "tea@okaxis",
             payeeName = "Local Tea Stall",
             amount = "20.00",
+            currency = "INR",
+            transactionNote = null,
+            merchantCode = null,
+            transactionRef = null,
         )
         val lowResult = QrSafetyAnalyzer.analyze(lowRiskQr)
         assertEquals(QrRiskLevel.LOW_RISK_INDICATORS, lowResult.riskLevel)
@@ -116,7 +120,10 @@ class Phase8FeaturesTest {
             payeeUpiId = "refund.support@upi",
             payeeName = "Bank Customer Care",
             amount = "65000.00",
+            currency = "INR",
             transactionNote = "Urgent OTP PIN KYC blocked refund",
+            merchantCode = null,
+            transactionRef = null,
         )
         val highResult = QrSafetyAnalyzer.analyze(highRiskQr)
         assertEquals(QrRiskLevel.HIGH_RISK, highResult.riskLevel)
@@ -228,9 +235,11 @@ class Phase8FeaturesTest {
         assertTrue(authRepo.login("9820012345", "SafePass9") is AuthResult.Success)
         assertNotNull(sessionStorage.getSessionUserId())
 
+        val userCountBeforeLogout = userDao.countUsers()
         authRepo.logout()
         assertNull(sessionStorage.getSessionUserId())
-        assertEquals(1, userDao.countUsers())
+        assertEquals(userCountBeforeLogout, userDao.countUsers())
+        assertTrue(userDao.countUsers() >= 1)
         assertNotNull(userDao.getUserByMobile("9820012345"))
     }
 

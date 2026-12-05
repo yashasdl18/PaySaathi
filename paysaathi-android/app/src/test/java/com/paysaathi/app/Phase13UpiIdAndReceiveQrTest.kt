@@ -506,27 +506,60 @@ class Phase13UpiIdAndReceiveQrTest {
             attempts.value = listOf(attempt) + attempts.value
         }
 
-        override suspend fun updateAttempt(attempt: RealPaymentAttemptEntity) {
-            attempts.value = attempts.value.map { if (it.id == attempt.id) attempt else it }
+        override suspend fun updateAttemptOutcome(
+            attemptId: String,
+            status: String,
+            updatedAtMillis: Long,
+            rawResponseSummary: String?,
+            externalTxnRef: String?,
+            allowedCurrentStatuses: List<String>,
+        ): Int {
+            var count = 0
+            attempts.value = attempts.value.map { existing ->
+                if (existing.id == attemptId && existing.status in allowedCurrentStatuses) {
+                    count++
+                    existing.copy(
+                        status = status,
+                        updatedAtMillis = updatedAtMillis,
+                        rawResponseSummary = rawResponseSummary,
+                        externalTxnRef = externalTxnRef,
+                    )
+                } else {
+                    existing
+                }
+            }
+            return count
         }
 
-        override suspend fun getAttemptById(id: String): RealPaymentAttemptEntity? =
-            attempts.value.firstOrNull { it.id == id }
+        override suspend fun recoverInterruptedAttempts(
+            interruptedStatus: String,
+            updatedAtMillis: Long,
+            initialHandoffSummary: String,
+            recoverySummary: String,
+            expectedStatus: String,
+            excludeAttemptId: String?,
+        ): Int = 0
 
-        override fun observeAttemptById(id: String): Flow<RealPaymentAttemptEntity?> =
-            attempts.map { list -> list.firstOrNull { it.id == id } }
+        override suspend fun updateUserReportedObservation(
+            attemptId: String,
+            checkedUpiApp: Boolean,
+            checkedBankStatement: Boolean,
+            userReportedStatus: String?,
+            userReportedAtMillis: Long?,
+        ): Int = 0
+
+        override suspend fun getAttemptById(attemptId: String): RealPaymentAttemptEntity? =
+            attempts.value.firstOrNull { it.id == attemptId }
+
+        override fun observeAttemptById(attemptId: String): Flow<RealPaymentAttemptEntity?> =
+            attempts.map { list -> list.firstOrNull { it.id == attemptId } }
 
         override fun observeAllAttempts(): Flow<List<RealPaymentAttemptEntity>> = attempts
 
         override suspend fun getAllAttemptsOnce(): List<RealPaymentAttemptEntity> = attempts.value
 
-        override suspend fun getAttemptsByStatus(status: String): List<RealPaymentAttemptEntity> =
-            attempts.value.filter { it.status == status }
-
         override fun observeAttemptsByStatus(status: String): Flow<List<RealPaymentAttemptEntity>> =
             attempts.map { list -> list.filter { it.status == status } }
-
-        override suspend fun countAttempts(): Int = attempts.value.size
 
         override suspend fun deleteAllAttempts(): Int {
             val count = attempts.value.size
@@ -542,23 +575,33 @@ class Phase13UpiIdAndReceiveQrTest {
             items.value = listOf(transaction) + items.value
         }
 
+        override suspend fun insertTransactions(transactions: List<SimulatedTransactionEntity>) {
+            items.value = transactions + items.value
+        }
+
+        override suspend fun deleteAllTransactions(): Int {
+            val count = items.value.size
+            items.value = emptyList()
+            return count
+        }
+
         override fun observeAllTransactions(): Flow<List<SimulatedTransactionEntity>> = items
 
-        override fun observeRecentTransactions(limit: Int): Flow<List<SimulatedTransactionEntity>> =
-            items.map { it.take(limit) }
+        override suspend fun getAllTransactionsOnce(): List<SimulatedTransactionEntity> = items.value
 
-        override fun observeTransactionById(id: String): Flow<SimulatedTransactionEntity?> =
-            items.map { list -> list.firstOrNull { it.id == id } }
+        override fun observeTransactionById(transactionId: String): Flow<SimulatedTransactionEntity?> =
+            items.map { list -> list.firstOrNull { it.id == transactionId } }
 
-        override suspend fun getTransactionById(id: String): SimulatedTransactionEntity? =
-            items.value.firstOrNull { it.id == id }
+        override suspend fun getTransactionById(transactionId: String): SimulatedTransactionEntity? =
+            items.value.firstOrNull { it.id == transactionId }
 
-        override fun observeTotalCount(): Flow<Int> = items.map { it.size }
-        override fun observeSuccessCount(): Flow<Int> = items.map { 0 }
-        override fun observeFailedCount(): Flow<Int> = items.map { 0 }
+        override fun observeTransactionsByStatus(status: String): Flow<List<SimulatedTransactionEntity>> =
+            items.map { list -> list.filter { it.status == status } }
+
+        override fun searchTransactions(query: String): Flow<List<SimulatedTransactionEntity>> = items
+
         override fun observeValidTotalPaise(): Flow<Long> = items.map { 0L }
+
         override suspend fun getValidTotalPaise(): Long = 0L
-        override suspend fun deleteAllTransactions(): Int = 0
-        override suspend fun countTransactions(): Int = items.value.size
     }
 }

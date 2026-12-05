@@ -73,10 +73,10 @@ class Phase7PaymentSafetyAndHistoryTest {
             val viewModel = PaymentViewModel(repository, simulationDelayMillis = 0L)
             val openAmountHighRiskQr = UpiPaymentDetails(
                 payeeUpiId = "refund.support@upi",
-                payeeName = "Bank Customer Care",
+                payeeName = "Customer Services",
                 amount = null,
                 currency = "INR",
-                transactionNote = "Urgent refund verification",
+                transactionNote = "Urgent verification",
                 merchantCode = null,
                 transactionRef = null,
             )

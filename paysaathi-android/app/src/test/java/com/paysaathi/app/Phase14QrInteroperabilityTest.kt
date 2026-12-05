@@ -147,12 +147,13 @@ class Phase14QrInteroperabilityTest {
         )
 
         val seenVersions = mutableSetOf<Int>()
+        val alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
         for (len in byteLengths) {
             val payload = buildString(len) {
                 val prefix = if (len <= 28) "upi://pay?pa=" else "upi://pay?pa=vtest@okaxis&tn="
                 append(prefix)
                 while (length < len) {
-                    append(('A' + (length % 26)))
+                    append(alphabet[(length * 17 + length / 7) % alphabet.length])
                 }
             }
             assertEquals(len, payload.toByteArray(StandardCharsets.UTF_8).size)

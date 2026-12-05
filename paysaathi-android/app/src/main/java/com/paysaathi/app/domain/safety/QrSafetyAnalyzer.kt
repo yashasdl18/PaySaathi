@@ -27,7 +27,7 @@ object QrSafetyAnalyzer {
         "PaySathi performs basic offline checks only. It cannot verify the identity or trustworthiness of the recipient and cannot detect every scam."
 
     private val VALID_UPI_ID_REGEX = Regex(
-        "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,254}[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,62}[a-zA-Z0-9])?$"
+        "^[a-zA-Z0-9](?:[a-zA-Z0-9._+-]{0,254}[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,62}[a-zA-Z0-9])?$"
     )
     private val STANDARD_REF_REGEX = Regex("^[A-Za-z0-9._:/-]{3,35}$")
     private val NUMERIC_MERCHANT_CODE_REGEX = Regex("^\\d{4}$")
@@ -127,7 +127,7 @@ object QrSafetyAnalyzer {
         warnings: MutableList<QrSafetyWarning>,
     ) {
         val trimmed = upiId.trim()
-        if (trimmed.isEmpty() || !VALID_UPI_ID_REGEX.matches(trimmed) || trimmed.contains("..")) {
+        if (trimmed.isEmpty() || !VALID_UPI_ID_REGEX.matches(trimmed)) {
             warnings += QrSafetyWarning(
                 id = "upi_invalid_format",
                 category = WarningCategory.UPI_ID,

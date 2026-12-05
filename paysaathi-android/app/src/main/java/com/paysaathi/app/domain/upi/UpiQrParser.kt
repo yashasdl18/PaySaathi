@@ -27,7 +27,7 @@ sealed interface UpiParseResult {
 object UpiQrParser {
 
     private val UPI_ID_REGEX = Regex(
-        "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,254}[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,62}[a-zA-Z0-9])?$"
+        "^[a-zA-Z0-9](?:[a-zA-Z0-9._+-]{0,254}[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,62}[a-zA-Z0-9])?$"
     )
     private val AMOUNT_SYNTAX_REGEX = Regex("^-?\\d+(?:\\.\\d+)?$")
     private val CURRENCY_REGEX = Regex("^[A-Za-z]{3}$")
@@ -77,7 +77,7 @@ object UpiQrParser {
         val queryStart = withoutFragment.indexOf('?')
         val targetAction = if (queryStart == -1) withoutFragment else withoutFragment.substring(0, queryStart)
 
-        if (targetAction.isBlank() || targetAction.any { it.isWhitespace() }) {
+        if (targetAction.isBlank() || !targetAction.all { it in 'a'..'z' || it in 'A'..'Z' }) {
             return UpiParseResult.Invalid("Malformed UPI payment link.")
         }
 
@@ -169,20 +169,15 @@ object UpiQrParser {
 
             val rawKey = pair.substring(0, equalsIdx)
             val rawValue = pair.substring(equalsIdx + 1)
-            val key = decodeComponent(rawKey, convertPlus = false).trim().lowercase()
+            val key = URLDecoder.decode(rawKey, StandardCharsets.UTF_8.name()).trim().lowercase()
             if (key.isEmpty()) continue
 
-            val decodedValue = decodeComponent(rawValue, convertPlus = key != "pa")
+            val decodedValue = URLDecoder.decode(rawValue, StandardCharsets.UTF_8.name())
             if (!result.containsKey(key)) {
                 result[key] = decodedValue
             }
         }
         return result
-    }
-
-    private fun decodeComponent(value: String, convertPlus: Boolean): String {
-        val normalized = if (convertPlus) value else value.replace("+", "%2B")
-        return URLDecoder.decode(normalized, StandardCharsets.UTF_8.name())
     }
 
     fun isValidUpiId(rawUpiId: String?): Boolean {

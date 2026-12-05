@@ -3,7 +3,6 @@ package com.paysaathi.app
 import android.Manifest
 import android.content.Context
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -259,7 +258,10 @@ class PaySathiPhase8UiAndMigrationTest {
             payeeUpiId = "refund.support@upi",
             payeeName = "Bank Customer Care",
             amount = "60000.00",
+            currency = "INR",
             transactionNote = "Urgent OTP refund",
+            merchantCode = null,
+            transactionRef = null,
         )
         val highRisk = QrSafetyAnalyzer.analyze(riskyQr)
         notificationRepository.recordHighRiskQrNotification(riskyQr, highRisk, enabled = true)

@@ -45,6 +45,7 @@ import com.paysaathi.app.domain.model.SimulatedTransactionStatus
 import com.paysaathi.app.domain.payment.PaymentAmountValidator
 import com.paysaathi.app.domain.safety.QrSafetyAnalyzer
 import com.paysaathi.app.ui.theme.NavyPrimary
+import com.paysaathi.app.ui.theme.paySathiColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +99,7 @@ fun TransactionDetailsScreen(
             return@Scaffold
         }
 
-        val semantic = com.paysaathi.app.ui.theme.paySathiColors
+        val semantic = MaterialTheme.paySathiColors
         val isSuccess = transaction.status == SimulatedTransactionStatus.SIMULATED_SUCCESS
         val statusColor = if (isSuccess) semantic.safeContent else semantic.alertContent
         val statusBg = if (isSuccess) semantic.safeContainer else semantic.alertContainer
