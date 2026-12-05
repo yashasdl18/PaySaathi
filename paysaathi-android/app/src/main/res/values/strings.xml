@@ -9,6 +9,10 @@
     <string name="coming_next_update">Coming in the next update.</string>
 
     <!-- Preserved Dashboard / Multi-Phase Strings -->
+    <string name="home_welcome_yashas">Welcome, Yashas!</string>
+    <string name="home_hero_photo_desc">Young Indian person smiling while making a digital UPI payment with a smartphone at a modern cafe</string>
+    <string name="home_hero_badge">Safe Digital Payments</string>
+    <string name="home_hero_caption">Calm, smart UPI payments with built-in QR safety checks</string>
     <string name="welcome_prefix">Namaste</string>
     <string name="dashboard_subtitle">Check before sending money. PaySathi never asks for OTP or UPI PIN.</string>
     <string name="ask_saathi">Talk to Saathi</string>

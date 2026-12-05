@@ -3,6 +3,8 @@ package com.paysaathi.app.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
@@ -53,13 +56,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.paysaathi.app.R
 import com.paysaathi.app.domain.model.DashboardTransactionStats
 import com.paysaathi.app.domain.model.RealPaymentAttempt
 import com.paysaathi.app.domain.model.SimulatedTransaction
@@ -115,10 +123,17 @@ fun HomeDashboardScreen(
             .fillMaxSize()
             .testTag("home_dashboard_list"),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Personalized Time-Adaptive Header + Notifications + Profile
+        // Prominent Welcome Header + Time-Adaptive Context + Notifications + Profile
         item {
+            val tagline = stringResource(R.string.tagline)
+            val subtitleText = if (displayName.equals("Yashas", ignoreCase = true)) {
+                "$greetingPrefix · $tagline"
+            } else {
+                "$greetingPrefix, $displayName! · $tagline"
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -126,14 +141,15 @@ fun HomeDashboardScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "$greetingPrefix, $displayName!",
+                        text = stringResource(R.string.home_welcome_yashas),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.testTag("home_welcome_title"),
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Your Digital Payments Safety Companion",
+                        text = subtitleText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -188,6 +204,16 @@ fun HomeDashboardScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // Commercial Digital Payment Hero Showcase Card
+        item {
+            AnimatedVisibility(
+                visible = contentVisible,
+                enter = fadeIn(),
+            ) {
+                HomeHeroShowcaseCard()
             }
         }
 
@@ -484,6 +510,92 @@ fun HomeDashboardScreen(
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun HomeHeroShowcaseCard(
+    modifier: Modifier = Modifier,
+) {
+    val semantic = MaterialTheme.paySathiColors
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("home_hero_photo_card"),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(176.dp),
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_home_hero_payment_1796483115816),
+                contentDescription = stringResource(R.string.home_hero_photo_desc),
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.42f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.72f),
+                        ),
+                    ),
+            )
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = semantic.tealContainer.copy(alpha = 0.94f),
+                    border = BorderStroke(1.dp, semantic.safeBorder.copy(alpha = 0.55f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.VerifiedUser,
+                            contentDescription = null,
+                            tint = semantic.tealText,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.home_hero_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = semantic.tealText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.home_hero_caption),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
