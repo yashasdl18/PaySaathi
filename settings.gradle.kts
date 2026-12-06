@@ -18,7 +18,13 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
     }
+    versionCatalogs {
+        create("libs") {
+            from(files("paysaathi-android/gradle/libs.versions.toml"))
+        }
+    }
 }
 
 rootProject.name = "PaySaathi"
 include(":app")
+project(":app").projectDir = file("paysaathi-android/app")
